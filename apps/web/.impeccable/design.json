@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-18T23:00:00-06:00",
+  "title": "Design System: Contigo",
+  "extensions": {
+    "colorMeta": {
+      "lavender": { "role": "primary", "displayName": "Lavanda del logo", "canonical": "#6a4bb4" },
+      "lavender-night": { "role": "primary", "displayName": "Lavanda de noche", "canonical": "#7759c6" },
+      "sticker-yellow": { "role": "secondary", "displayName": "Amarillo sticker", "canonical": "#f2b84b" },
+      "plum-ink": { "role": "neutral", "displayName": "Tinta ciruela", "canonical": "#241c33" },
+      "lilac-ground": { "role": "neutral", "displayName": "Fondo lila", "canonical": "#f5f1fa" },
+      "night-ground": { "role": "neutral", "displayName": "Fondo noche", "canonical": "#15111d" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Titular", "purpose": "h1 de cada pantalla; dentro de la burbuja de Contigo en las pantallas de conversación." },
+      "label": { "displayName": "Título de grupo", "purpose": "Versalitas para agrupar (AYUDA AHORA)." }
+    },
+    "shadows": [
+      { "name": "lift", "value": "0 12px 28px rgb(106 75 180 / 0.24)", "purpose": "Solo la burbuja de respuesta principal." },
+      { "name": "sticker", "value": "0 3px 8px rgb(36 28 51 / 0.18)", "purpose": "Stickers y saldo." }
+    ],
+    "motion": [
+      { "name": "help-pulse", "value": "2.4s ease-out 0.6s x3", "purpose": "Pulso de la respuesta principal al llegar; se apaga con movimiento reducido." },
+      { "name": "sticker-in", "value": "320ms cubic-bezier(0.2, 0.9, 0.3, 1.2)", "purpose": "El sticker de recompensa se pega." },
+      { "name": "quick-exit", "value": "0ms", "purpose": "Salir siempre es instantáneo." }
+    ],
+    "breakpoints": [
+      { "name": "framed", "value": "600px", "purpose": "A partir de aquí la app se presenta como un teléfono centrado de 480 px." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Respuesta principal",
+      "kind": "button",
+      "refersTo": "reply-bubble",
+      "description": "La acción principal de Inicio como respuesta rápida de la usuaria.",
+      "html": "<button class=\"ds-reply\"><span class=\"ds-reply__label\">Me están acosando</span><span>Te guío paso a paso. Es gratis.</span></button>",
+      "css": ".ds-reply{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:92%;margin-left:auto;padding:24px;border:0;border-radius:22px 22px 6px 22px;background:#6a4bb4;color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:600;text-align:left;box-shadow:0 12px 28px rgb(106 75 180 / .24)}.ds-reply__label{font-size:1.875rem;font-weight:800;line-height:1.2}"
+    },
+    {
+      "name": "Burbuja entrante",
+      "kind": "custom",
+      "refersTo": "incoming-bubble",
+      "description": "Lo que Contigo dice: títulos de conversación y pasos.",
+      "html": "<p class=\"ds-bubble\">Sin cuenta y sin costo.</p>",
+      "css": ".ds-bubble{max-width:88%;margin:0;padding:12px 16px;border:1px solid #e1d8ee;border-radius:6px 22px 22px 22px;background:#fff;color:#241c33;font-family:Nunito,system-ui,sans-serif}"
+    },
+    {
+      "name": "Ficha 911",
+      "kind": "button",
+      "refersTo": "sos-chip",
+      "description": "Emergencia: tinta con el teléfono en rojo, sin bloque rojo.",
+      "html": "<a class=\"ds-sos\" href=\"tel:911\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"#e0533d\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2\"/></svg>Llamar al 911</a>",
+      "css": ".ds-sos{display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:0 24px;border-radius:999px;background:#241c33;color:#fff;font-family:Nunito,system-ui,sans-serif;font-size:1.125rem;font-weight:800;text-decoration:none}"
+    },
+    {
+      "name": "Sticker",
+      "kind": "chip",
+      "refersTo": "sticker",
+      "description": "Logros y monedas.",
+      "html": "<span class=\"ds-sticker\">+10</span>",
+      "css": ".ds-sticker{display:inline-grid;place-items:center;min-width:48px;padding:4px 12px;border:3px solid #fff;border-radius:14px;background:#f2b84b;color:#241c33;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:1.125rem;transform:rotate(-6deg);box-shadow:0 3px 8px rgb(36 28 51 / .18)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Conversación de confianza",
+    "overview": "Contigo habla como una amiga en un chat tranquilo: la ayuda llega en mensajes cortos, no en menús. La acción principal es la respuesta rápida en lavanda; los pasos llegan como mensajes numerados; los logros se pegan como stickers. La calma se logra con rapidez y orden, no con alarma.",
+    "keyCharacteristics": [
+      "Burbujas propias con esquina chica hacia quien habla",
+      "Lavanda del logo como único color de acción",
+      "Amarillo sticker solo para logros",
+      "Jerarquía por peso y versalitas",
+      "Tiras de etapas para el avance",
+      "Oscuro con rellenos profundos, nunca pastel"
+    ],
+    "rules": [
+      { "name": "The One Lavender Rule", "body": "La lavanda es el único color de acción y de estado activo.", "section": "colors" },
+      { "name": "The No Red Block Rule", "body": "El rojo nunca llena una superficie de ayuda; en el 911 vive solo en el ícono.", "section": "colors" },
+      { "name": "The Weight Not Size Rule", "body": "Para subir de rango, primero el peso o las versalitas.", "section": "typography" },
+      { "name": "The Flat Bubble Rule", "body": "Burbujas, listas y tarjetas sin sombra; las separan el contorno y el tono.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do abrir las pantallas de ayuda con lo que Contigo dice, en burbuja.",
+      "Do acompañar cada dibujo de avance con su texto."
+    ],
+    "donts": [
+      "Don't imitar a WhatsApp: nada de verde, palomitas ni avatares de personas.",
+      "Don't llenar de rojo un botón de ayuda.",
+      "Don't animar la Salida rápida.",
+      "Don't mostrar la marca en el modo discreto."
+    ]
+  }
+}

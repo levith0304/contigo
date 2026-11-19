@@ -1,46 +1,65 @@
-/* Tokens de docs/design/design-tokens.json. Contrastes calculados en la Fase 0 (§2.2). */
+/*
+ * Mundo visual "Conversación de confianza" (rediseño 2026-11-18; contrato en
+ * .impeccable/surfaces/src-app-app-tsx.md). Parte de la lavanda del logo de Contigo.
+ * Contrastes calculados (WCAG): texto/fondo 14.6 (claro) y 15.6 (oscuro); texto secundario ≥ 6.6;
+ * blanco sobre lavanda 6.4 (claro) y 5.2 (oscuro); lavanda oscura contra el fondo 3.6 (no texto);
+ * borde de campos 3.7 (claro) y 4.6 (oscuro). La lavanda es el ÚNICO color de acción y de estado
+ * activo; el amarillo sticker solo marca logros y monedas.
+ */
 :root {
   color-scheme: light dark;
 
-  --bg: #f7f5f2;
+  --bg: #f5f1fa;
   --surface: #ffffff;
-  --surface-alt: #edeae5;
-  --text: #1e2a30;
-  --text-muted: #46555d;
-  --primary: #1d5c70;
+  --surface-alt: #ece5f6;
+  --text: #241c33;
+  --text-muted: #5b5070;
+  /* Relleno de acción (botones, burbuja de respuesta). Siempre con texto --on-primary. */
+  --primary: #6a4bb4;
   --on-primary: #ffffff;
-  --link: #1a5470;
-  --exit: #2b3640;
+  /* Lavanda para TEXTO y números sobre el fondo (en oscuro es más clara que el relleno). */
+  --accent-text: #5e3fa8;
+  --link: #5e3fa8;
+  --exit: #241c33;
   --on-exit: #ffffff;
-  --border: #7c8a91;
-  --focus: #1747b8;
+  /* Borde de campos y controles (≥ 3:1). */
+  --border: #8a7fa0;
+  /* Separadores y contornos de burbuja: solo decoran, no delimitan controles. */
+  --hairline: #e1d8ee;
+  --focus: #3346c7;
   --danger: #9a2b2b;
   --warn-bg: #fff1d6;
   --warn-text: #6b4200;
-  --info-bg: #e3eff3;
-  --info-text: #17485a;
+  --info-bg: #eee7fa;
+  --info-text: #45347a;
   --success: #1f6b45;
+  /* Sticker: logros y monedas. Texto encima siempre --text (9.1:1). */
+  --sticker: #f2b84b;
+  --on-sticker: #241c33;
+  /* Punto rojo del 911: solo ícono (≥ 3:1 sobre la ficha). */
+  --sos-dot: #e0533d;
+  --sos-bg: #241c33;
+  --on-sos: #ffffff;
 
   --on-danger: #ffffff;
   --calc-bg: #20262b;
 
-  /* Fondo de contención: tonos cercanos a --bg. Contraste del texto calculado ≥ 12.38
-     (claro) y ≥ 13.89 (oscuro); --text-muted ≥ 6.51; --primary ≥ 6.28. */
-  --ambient-1: #e8f1f2;
-  --ambient-2: #eeeaf3;
-  --ambient-3: #f3eee6;
-  --shadow-soft: 0 6px 20px rgb(17 23 27 / 0.08), 0 1px 3px rgb(17 23 27 / 0.06);
-  --shadow-lift: 0 10px 30px rgb(29 92 112 / 0.22);
+  /* Fondo de contención: lilas muy cercanos a --bg (no cambian el contraste del texto). */
+  --ambient-1: #ebe2f7;
+  --ambient-2: #f3ebf5;
+  --ambient-3: #efe9f8;
+  --shadow-soft: 0 6px 20px rgb(36 28 51 / 0.07), 0 1px 3px rgb(36 28 51 / 0.06);
+  --shadow-lift: 0 12px 28px rgb(106 75 180 / 0.24);
 
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   --fs-caption: 0.875rem;
   --fs-body: 1rem;
   --fs-body-lg: 1.125rem;
   --fs-h3: 1.25rem;
   --fs-h2: 1.5rem;
-  --fs-h1: 1.75rem;
+  --fs-h1: 1.875rem;
   --lh-body: 1.5;
-  --lh-heading: 1.25;
+  --lh-heading: 1.2;
 
   --sp-1: 0.25rem;
   --sp-2: 0.5rem;
@@ -53,42 +72,52 @@
 
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 18px;
+  /* Burbujas: esquinas amplias y una pequeña hacia quien "habla". */
+  --radius-bubble: 22px;
+  --radius-tail: 6px;
 
   --touch-min: 3rem;
   --touch-comfort: 3.5rem;
   --help-min: 4.5rem;
   --bar-h: 3.5rem;
   --content-max: 30rem;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-card: 0 1px 2px rgb(36 28 51 / 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #11171b;
-    --surface: #1a2227;
-    --surface-alt: #232d33;
-    --text: #e9eef0;
-    --text-muted: #b2bec4;
-    --primary: #86c8db;
-    --on-primary: #0a1a20;
-    --link: #9ed5e6;
-    --exit: #d9e0e4;
-    --on-exit: #11171b;
-    --border: #7f8e96;
-    --focus: #8fb4ff;
+    --bg: #15111d;
+    --surface: #211a2c;
+    --surface-alt: #2b2238;
+    --text: #eee9f5;
+    --text-muted: #bdb3cf;
+    /* Relleno profundo con texto claro: nunca bloques pastel. */
+    --primary: #7759c6;
+    --on-primary: #ffffff;
+    --accent-text: #cdb8f5;
+    --link: #cdb8f5;
+    --exit: #e7e1f0;
+    --on-exit: #15111d;
+    --border: #8c819f;
+    --hairline: #33293f;
+    --focus: #a9b8ff;
     --danger: #f0a3a3;
     --warn-bg: #33270f;
     --warn-text: #f2d49a;
-    --info-bg: #16303a;
-    --info-text: #b8e2ef;
+    --info-bg: #2a2140;
+    --info-text: #d8cbf5;
     --success: #8fd2ab;
+    --sticker: #f2b84b;
+    --sos-dot: #e0533d;
+    --sos-bg: #e7e1f0;
+    --on-sos: #15111d;
     --on-danger: #2a0b0b;
     --shadow-card: none;
-    --ambient-1: #0f2329;
-    --ambient-2: #161a2b;
-    --ambient-3: #1a1f24;
+    --ambient-1: #1f1530;
+    --ambient-2: #191426;
+    --ambient-3: #1c1724;
     --shadow-soft: 0 6px 24px rgb(0 0 0 / 0.35);
-    --shadow-lift: 0 10px 32px rgb(134 200 219 / 0.18);
+    --shadow-lift: 0 12px 30px rgb(0 0 0 / 0.4);
   }
 }

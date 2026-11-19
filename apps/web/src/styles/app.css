@@ -1,4 +1,18 @@
 /* Estructura base (fase-1-pantallas.md §1). Sin animación entre pantallas; Salir: 0 ms. */
+
+/*
+ * Nunito (SIL OFL 1.1), fuente variable alojada en la app: la CSP solo permite `font-src 'self'` y
+ * debe funcionar sin conexión (va en el precaché). Solo el juego latino: cubre todo el español.
+ * Origen: Google Fonts, descargada con `impeccable font-fetch "Nunito"` el 2026-11-18.
+ */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../assets/fonts/nunito-latin.woff2") format("woff2");
+}
+
 *,
 *::before,
 *::after {
@@ -18,6 +32,15 @@ body {
   font-family: var(--font);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
+  /* Lo que el navegador dibuja también lleva la identidad. */
+  caret-color: var(--primary);
+  accent-color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 [hidden] {
@@ -37,8 +60,8 @@ body {
     margin: 0 auto;
     background: var(--bg);
     box-shadow:
-      0 0 0 1px rgb(124 138 145 / 0.25),
-      0 24px 64px rgb(17 23 27 / 0.18);
+      0 0 0 1px var(--hairline),
+      0 24px 64px rgb(36 28 51 / 0.16);
   }
 
   .bar {
@@ -84,7 +107,9 @@ h2,
 h3 {
   margin: 0;
   line-height: var(--lh-heading);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 p {
@@ -93,6 +118,8 @@ p {
 
 a {
   color: var(--link);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
 }
 
 :focus-visible {
@@ -142,13 +169,13 @@ a {
   padding: max(var(--sp-2), env(safe-area-inset-top)) max(var(--sp-2), env(safe-area-inset-right))
     var(--sp-2) max(var(--sp-2), env(safe-area-inset-left));
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .bar__title {
   flex: 1 1 0;
   min-width: 6rem;
-  font-weight: 500;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -205,7 +232,7 @@ a {
   background: var(--exit);
   color: var(--on-exit);
   font: inherit;
-  font-weight: 500;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -293,26 +320,35 @@ a {
  * SOLO con `transform` y `opacity` (GPU). 3 ciclos y se detiene: atrae la vista al llegar sin
  * moverse indefinidamente (WCAG 2.2.2). Sin movimiento con `prefers-reduced-motion`.
  */
+/*
+ * "Conversación de confianza": es la RESPUESTA rápida de la usuaria, alineada a la derecha con la
+ * esquina chica hacia ella. Sigue siendo el elemento más grande de Inicio (≥ 8 rem de alto).
+ */
 .help-btn {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: var(--sp-2);
-  width: 100%;
-  min-height: 9rem;
-  margin-block: var(--sp-2);
-  padding: var(--sp-5) var(--sp-4);
+  gap: var(--sp-1);
+  align-self: flex-end;
+  width: 92%;
+  min-height: 8rem;
+  margin-block: var(--sp-1) 0;
+  padding: var(--sp-5) var(--sp-5);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-tail) var(--radius-bubble);
   background: var(--primary);
   color: var(--on-primary);
   font: inherit;
-  text-align: center;
+  text-align: start;
   cursor: pointer;
   box-shadow: var(--shadow-lift);
+}
+
+.help-btn:active {
+  filter: brightness(0.94);
 }
 
 .help-btn::after {
@@ -341,13 +377,14 @@ a {
 
 .help-btn__label {
   font-size: var(--fs-h1);
-  font-weight: 700;
+  font-weight: 800;
   line-height: var(--lh-heading);
+  letter-spacing: -0.015em;
 }
 
 .help-btn__hint {
   font-size: var(--fs-body);
-  opacity: 0.92;
+  font-weight: 600;
 }
 
 /* ---------- Lista de opciones ---------- */
@@ -355,11 +392,18 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
-.list__item {
-  border-bottom: 1px solid var(--border);
+.list__item + .list__item {
+  border-top: 1px solid var(--hairline);
+}
+
+.list__link:active {
+  background: var(--surface-alt);
 }
 
 .list__link {
@@ -367,9 +411,10 @@ a {
   align-items: center;
   gap: var(--sp-3);
   min-height: var(--touch-comfort);
-  padding: var(--sp-2) var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
   color: var(--text);
   font-size: var(--fs-body-lg);
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -383,8 +428,8 @@ a {
 
 /* ---------- Avisos ---------- */
 .notice {
-  padding: var(--sp-3);
-  border-radius: var(--radius-sm);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-md);
 }
 
 .notice--info {
@@ -418,15 +463,24 @@ a {
  */
 .btn--emergency {
   border: 0;
-  background: var(--danger);
-  color: var(--on-danger);
+  background: var(--sos-bg);
+  color: var(--on-sos);
   font-size: var(--fs-body-lg);
-  box-shadow: var(--shadow-soft);
+  font-weight: 800;
+}
+
+/*
+ * Rediseño 2026-11-18: el rojo deja de llenar el botón (direccion-visual §1.1, "sin rojo
+ * dominante") y queda solo en el ícono. Ficha de tinta, firme y fácil de encontrar.
+ */
+.btn--emergency .icon {
+  color: var(--sos-dot);
 }
 
 /* ---------- Contenido de ayuda (RF-02, RF-03) ---------- */
 .section-title {
   font-size: var(--fs-h3);
+  font-weight: 800;
 }
 
 .intro {
@@ -441,12 +495,17 @@ a {
   display: block;
   color: var(--text-muted);
   font-size: var(--fs-caption);
+  font-weight: 400;
 }
 
+/*
+ * Movimiento firma: los pasos llegan como un hilo de mensajes entrantes, numerados (numeración
+ * fija, refuerzo del contrato). Burbuja con la esquina chica hacia "Contigo" (izquierda).
+ */
 .steps {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -455,23 +514,344 @@ a {
 
 .steps__item {
   display: grid;
-  grid-template-columns: 2rem 1fr;
-  column-gap: var(--sp-2);
+  grid-template-columns: 1.75rem 1fr;
+  column-gap: var(--sp-3);
+  max-width: 94%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-tail) var(--radius-bubble) var(--radius-bubble) var(--radius-bubble);
+  background: var(--surface);
   counter-increment: paso;
 }
 
 .steps__item::before {
   content: counter(paso);
-  grid-row: span 2;
-  color: var(--primary);
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: var(--lh-heading);
+  grid-row: span 3;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--fs-caption);
+  font-weight: 800;
+  line-height: 1;
 }
 
 .steps__verb {
   font-size: var(--fs-body-lg);
+  font-weight: 800;
+}
+
+/* ---------- Conversación (Inicio y guía inmediata) ---------- */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Mensaje entrante de Contigo: a la izquierda, esquina chica arriba a la izquierda. */
+.bubble {
+  align-self: flex-start;
+  max-width: 88%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-tail) var(--radius-bubble) var(--radius-bubble) var(--radius-bubble);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* El h1 de la pantalla vive en la primera burbuja: el título es lo que Contigo te dice. */
+.bubble--title {
+  font-size: var(--fs-h1);
+}
+
+.bubble--title.page__title {
+  font-size: var(--fs-h1);
+}
+
+/* Nota del sistema, como la fecha en medio de un chat: centrada y discreta. */
+.chat-note {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-bubble);
+  background: var(--surface-alt);
+  color: var(--text);
+  text-align: center;
+}
+
+.chat-note__label {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
   font-weight: 700;
+}
+
+.chat-note__value {
+  font-size: var(--fs-body-lg);
+  font-weight: 800;
+}
+
+.chat-note__hint {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+/* 911 junto a la respuesta: ficha alineada a la derecha, del ancho de su texto. */
+.chat .btn--emergency {
+  align-self: flex-end;
+  width: auto;
+  min-height: var(--touch-comfort);
+  padding-inline: var(--sp-5);
+  border-radius: 999px;
+}
+
+/* Pantallas en conversación: el h1-burbuja y lo que sigue van más juntos, como mensajes seguidos. */
+.page--chat {
+  gap: var(--sp-5);
+}
+
+.page--chat > .page__title.bubble + .chat,
+.page--chat > .page__title.bubble + .chat-note {
+  margin-top: calc(-1 * var(--sp-3));
+}
+
+.page--chat > .group__title {
+  margin-bottom: calc(-1 * var(--sp-3));
+}
+
+/* Desplegable de ayuda secundaria: discreto, al pie. */
+.quiet-details {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.quiet-details summary {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  color: var(--link);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Grupos fijados (Inicio) ---------- */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Título de grupo: jerarquía por peso y versalitas, no por tamaño (refuerzo del contrato). */
+.group__title {
+  padding-inline: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pinned {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.pinned__item + .pinned__item {
+  border-top: 1px solid var(--hairline);
+}
+
+.pinned__link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-comfort);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-body-lg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pinned__link:active {
+  background: var(--surface-alt);
+}
+
+/* "Avatar" del chat: el ícono de cada ayuda en un cuadro redondeado lavanda suave. */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  color: var(--accent-text);
+}
+
+/* Número fijo de tema o lección (refuerzo del contrato: numeración como índice). */
+.avatar--number {
+  font-size: var(--fs-caption);
+  font-weight: 800;
+}
+
+/* Sticker: logros y monedas. Borde blanco y un leve giro, como pegado. */
+.sticker,
+.avatar--sticker {
+  border: 3px solid var(--surface);
+  background: var(--sticker);
+  color: var(--on-sticker);
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgb(36 28 51 / 0.18);
+}
+
+.avatar--sticker {
+  transform: rotate(-6deg);
+  font-size: var(--fs-caption);
+}
+
+.sticker {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3rem;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: 14px;
+  font-size: var(--fs-body-lg);
+  transform: rotate(-6deg);
+}
+
+/* Aviso de logro con su sticker pegado en la esquina. */
+.earned {
+  position: relative;
+}
+
+.earned .sticker {
+  position: absolute;
+  top: calc(-1 * var(--sp-3));
+  right: var(--sp-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .earned .sticker {
+    animation: sticker-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+}
+
+@keyframes sticker-in {
+  from {
+    transform: rotate(-14deg) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-6deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Tira de etapas: segmentos de la misma escala. Hecho = lavanda; actual = contorno lavanda. */
+.strip {
+  display: flex;
+  gap: 4px;
+  max-width: 9rem;
+  margin-top: var(--sp-2);
+}
+
+.strip__seg {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hairline);
+}
+
+.strip__seg--done {
+  background: var(--primary);
+}
+
+.strip__seg--current {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.lesson-progress {
+  display: flex;
+  flex-direction: column;
+}
+
+.lesson-progress .strip {
+  max-width: none;
+}
+
+/* Mis monedas: el saldo es protagonista, como un sticker grande. */
+.balance strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3.5rem;
+  margin-inline: var(--sp-1);
+  padding: var(--sp-1) var(--sp-3);
+  border: 3px solid var(--surface);
+  border-radius: 16px;
+  background: var(--sticker);
+  color: var(--on-sticker);
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 3px 8px rgb(36 28 51 / 0.18);
+  transform: rotate(-4deg);
+}
+
+/* Formato de pago dentro de la lista: fila con su acción, sin tarjeta dentro de tarjeta. */
+.shop-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+/* Historial de monedas: motivo y día a la izquierda, monto a la derecha (cifras alineadas). */
+.ledger__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.ledger__text {
+  flex: 1;
+  font-weight: 600;
+}
+
+.ledger__amount {
+  flex: none;
+  min-width: 3rem;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: 10px;
+  background: var(--sticker);
+  color: var(--on-sticker);
+  font-weight: 800;
+  text-align: center;
+}
+
+.ledger__amount--spend {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.pinned__text {
+  flex: 1;
+}
+
+.pinned__meta {
+  display: inline-flex;
+  color: var(--text-muted);
 }
 
 .steps__detail {
@@ -491,7 +871,7 @@ a {
 .card.feedback__item {
   gap: var(--sp-1);
   padding: var(--sp-4);
-  border-left-width: 6px;
+  border-width: 1.5px;
 }
 
 .feedback__item p {
@@ -499,11 +879,11 @@ a {
 }
 
 .card.feedback__item--ok {
-  border-left-color: var(--success);
+  border-color: var(--success);
 }
 
 .card.feedback__item--bad {
-  border-left-color: var(--warn-text);
+  border-color: var(--warn-text);
 }
 
 .feedback__label {
@@ -514,7 +894,7 @@ a {
 .feedback__prompt,
 .feedback__status,
 .feedback__key {
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .feedback__item--ok .feedback__status {
@@ -533,11 +913,10 @@ a {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-5) var(--sp-4);
-  border: 1px solid var(--border);
+  padding: var(--sp-4);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-soft);
 }
 
 .card__label,
@@ -554,23 +933,23 @@ a {
 
 .card__title {
   font-size: var(--fs-h3);
-  font-weight: 500;
+  font-weight: 800;
 }
 
 .card__phone {
   font-size: var(--fs-h2);
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
+/* Avisos de contenido (borrador, no es asesoría): nota al pie discreta, no compite con el contenido. */
 .content-mark {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  padding: var(--sp-3);
-  border-radius: var(--radius-sm);
-  background: var(--info-bg);
-  color: var(--info-text);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--hairline);
+  color: var(--text-muted);
   font-size: var(--fs-caption);
 }
 
@@ -590,10 +969,10 @@ a {
 }
 
 .pin__dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--text);
+  background: var(--primary);
 }
 
 .pin-message {
@@ -609,7 +988,7 @@ a {
 .key {
   min-height: 4rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-bubble);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -620,7 +999,7 @@ a {
 
 .key--text {
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .key--submit {
@@ -628,7 +1007,15 @@ a {
   background: var(--primary);
   color: var(--on-primary);
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 800;
+}
+
+.key:active {
+  background: var(--surface-alt);
+}
+
+.key--submit:active {
+  filter: brightness(0.94);
 }
 
 .key:disabled {
@@ -644,7 +1031,7 @@ a {
 
 .countdown {
   font-size: var(--fs-h1);
-  font-weight: 700;
+  font-weight: 800;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -662,18 +1049,26 @@ a {
 }
 
 .field__label {
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .field__input {
   min-height: var(--touch-comfort);
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: max(1rem, 16px);
+}
+
+.field__input::placeholder {
+  color: var(--text-muted);
+}
+
+.field__input:focus-visible {
+  border-color: var(--primary);
 }
 
 .check {
@@ -697,6 +1092,7 @@ details > summary {
   display: flex;
   align-items: center;
   color: var(--link);
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -778,15 +1174,18 @@ details > p {
 }
 
 .btn:disabled {
+  border: 1px dashed var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .notice--success {
-  border: 1px solid var(--success);
+  border: 1.5px solid var(--success);
   background: var(--surface);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .evidence-list {
@@ -803,8 +1202,8 @@ details > p {
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -846,7 +1245,7 @@ details > p {
 
 .timeline__date {
   display: block;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -880,8 +1279,14 @@ details > p {
   align-items: center;
   padding: var(--sp-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+}
+
+/* Opción elegida: la lavanda es dueña del estado activo (refuerzo del contrato). */
+.option:has(input:checked) {
+  border: 2px solid var(--primary);
+  background: var(--info-bg);
 }
 
 .option .option__icon {
@@ -893,7 +1298,7 @@ details > p {
 
 .option__label {
   display: block;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Vista previa de la denuncia (RF-12). */
@@ -917,5 +1322,5 @@ details > p {
 .preview hr {
   width: 100%;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
 }

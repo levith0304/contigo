@@ -124,7 +124,7 @@ export default defineConfig({
       manifest: false,
       includeManifestIcons: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/s(\/|$)/],
         cleanupOutdatedCaches: true,

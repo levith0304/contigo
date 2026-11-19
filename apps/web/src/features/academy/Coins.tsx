@@ -86,7 +86,7 @@ export function CoinsScreen() {
       {data.unavailable ? (
         <p className="notice notice--info">No se pudieron leer tus monedas en este teléfono.</p>
       ) : (
-        <p className="intro">
+        <p className="intro balance">
           Tienes <strong>{data.loaded ? data.balance : '…'}</strong> monedas.
         </p>
       )}
@@ -136,7 +136,7 @@ export function CoinsScreen() {
           const owned = data.unlocked.has(format.key);
           const missing = Math.max(0, format.price - data.balance);
           return (
-            <li className="list__item card stack" key={format.key}>
+            <li className="list__item shop-item" key={format.key}>
               <span className="list__text">
                 {format.label}
                 <span className="list__desc">{format.detail}</span>
@@ -180,11 +180,16 @@ export function CoinsScreen() {
       {history.length === 0 ? (
         <p>Todavía no tienes movimientos. Lee una lección en Aprender para ganar tus primeras monedas.</p>
       ) : (
-        <ul className="plain-list">
+        <ul className="list ledger">
           {history.map((entry) => (
-            <li key={entry.entryId}>
-              {showDay(entry.occurredOn)} · {describeEntry(entry)} ·{' '}
-              <strong>{entry.amount > 0 ? `+${entry.amount}` : `−${Math.abs(entry.amount)}`}</strong>
+            <li className="list__item ledger__row" key={entry.entryId}>
+              <span className="ledger__text">
+                {describeEntry(entry)}
+                <span className="list__desc">{showDay(entry.occurredOn)}</span>
+              </span>
+              <strong className={entry.amount > 0 ? 'ledger__amount' : 'ledger__amount ledger__amount--spend'}>
+                {entry.amount > 0 ? `+${entry.amount}` : `−${Math.abs(entry.amount)}`}
+              </strong>
             </li>
           ))}
         </ul>

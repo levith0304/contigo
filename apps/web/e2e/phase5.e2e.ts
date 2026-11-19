@@ -93,9 +93,13 @@ test.describe('Monedas (RF-25, RNF-4)', () => {
 test.describe('Tienda de formatos (RF-26, RF-27)', () => {
   test('AC-5.4 / AC-5.6: sin saldo no se puede; con 50 se desbloquea y aparece en la denuncia con el mismo texto', async ({ page, context }, info) => {
     // 10 + 10 + 20 = 40: todavía no alcanza.
+    // Antes de ir a Mis monedas se espera el aviso de cada recompensa: se guarda en segundo plano.
     await readLesson(page, 1, 1);
+    await expect(page.getByText('Ganaste 10 monedas.', { exact: false })).toBeVisible();
     await readLesson(page, 1, 2);
+    await expect(page.getByText('Ganaste 10 monedas.', { exact: false })).toBeVisible();
     await passQuiz(page, 1);
+    await expect(page.getByText('Ganaste 20 monedas.', { exact: false })).toBeVisible();
     expect(await balance(page)).toBe('40');
     const unlockBand = page.getByRole('button', { name: 'Desbloquear por 50 monedas' }).first();
     await expect(unlockBand).toBeDisabled();
@@ -104,6 +108,7 @@ test.describe('Tienda de formatos (RF-26, RF-27)', () => {
     await expect(page.getByText('Gratis')).toHaveCount(3);
 
     await readLesson(page, 2, 1);
+    await expect(page.getByText('Ganaste 10 monedas.', { exact: false })).toBeVisible();
     expect(await balance(page)).toBe('50');
     await unlockBand.click();
     await expect(page.getByText('¿Desbloquear «Con franja de color» por 50 monedas? No se puede deshacer.')).toBeVisible();
@@ -149,6 +154,7 @@ test.describe('Tienda de formatos (RF-26, RF-27)', () => {
 
   test('AC-5.3: si alguien cambia el historial a mano, la app lo detecta y no deja gastar', async ({ page }) => {
     await readLesson(page, 1, 1);
+    await expect(page.getByText('Ganaste 10 monedas.', { exact: false })).toBeVisible();
     expect(await balance(page)).toBe('10');
     // Alguien con las herramientas del navegador se regala 500 monedas.
     await page.evaluate(

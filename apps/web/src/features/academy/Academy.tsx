@@ -7,7 +7,7 @@
  *   lección queda leída cuando se vieron todas (RF-22, AC-4.3).
  * - `/e1/N/q`: evaluación con puntaje y explicación por pregunta (RF-21, AC-4.2; D-13: 70 %).
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RouteId } from '../../app/routes';
 import { lessonState, moduleSummary, parseBody, scoreQuiz, type QuizScore } from '../../core/academy';
 import type { ContentModule } from '../../core/storage';
@@ -16,7 +16,7 @@ import { BASELINE_CONTENT } from '../../content/baseline';
 import { academyStore, useAcademyData } from '../../services/academy';
 import { coins, useCoins } from '../../services/coins';
 import { navigator } from '../../services/navigation';
-import { IconChevron } from '../../ui/icons';
+import { IconChevron, IconQuiz } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
 
 const DOCUMENT_TITLE = 'Aprender';
@@ -25,7 +25,35 @@ function go(route: string): void {
   navigator.go(route as RouteId);
 }
 
-function LinkItem({ to, label, detail, meta }: { to: string; label: string; detail?: string | undefined; meta?: string | undefined }) {
+/**
+ * Tira de etapas (refuerzo del contrato, del folio botánico): segmentos de la misma escala, uno por
+ * parte, lección o evaluación. Solo dibujo: el avance también va escrito en el texto (accesible).
+ */
+export function StageStrip({ done, total, current }: { readonly done: number; readonly total: number; readonly current?: number }) {
+  return (
+    <span className="strip" aria-hidden="true">
+      {Array.from({ length: total }, (_, index) => (
+        <span
+          key={index}
+          className={index < done ? 'strip__seg strip__seg--done' : index === current ? 'strip__seg strip__seg--current' : 'strip__seg'}
+        />
+      ))}
+    </span>
+  );
+}
+
+interface LinkItemProps {
+  to: string;
+  label: string;
+  detail?: string | undefined;
+  meta?: string | undefined;
+  /** Número fijo o sticker, en el cuadro de la izquierda (decorativo: el nombre accesible no cambia). */
+  badge?: ReactNode;
+  badgeKind?: 'number' | 'sticker';
+  strip?: { done: number; total: number } | undefined;
+}
+
+function LinkItem({ to, label, detail, meta, badge, badgeKind = 'number', strip }: LinkItemProps) {
   return (
     <li className="list__item">
       <a
@@ -36,10 +64,16 @@ function LinkItem({ to, label, detail, meta }: { to: string; label: string; deta
           go(to);
         }}
       >
+        {badge !== undefined && (
+          <span className={badgeKind === 'sticker' ? 'avatar avatar--sticker' : 'avatar avatar--number'} aria-hidden="true">
+            {badge}
+          </span>
+        )}
         <span className="list__text">
           {label}
           {detail !== undefined && <span className="list__desc">{detail}</span>}
           {meta !== undefined && <span className="list__desc">{meta}</span>}
+          {strip !== undefined && <StageStrip done={strip.done} total={strip.total} />}
         </span>
         <IconChevron small />
       </a>
@@ -96,12 +130,16 @@ export function AcademyHome() {
           label="Mis monedas"
           detail="Saldo, historial y formatos de denuncia."
           meta={wallet.loaded && !wallet.unavailable ? `${wallet.balance} monedas.` : undefined}
+          badge={wallet.loaded && !wallet.unavailable ? wallet.balance : '·'}
+          badgeKind="sticker"
         />
       </ul>
       <ul className="list">
         {ACADEMY_MODULES.map((module) => {
           const summary = moduleSummary(module, data.progress, data.results);
           const quiz = summary.quiz?.passed === true ? ' Evaluación aprobada.' : '';
+          // Etapas del tema: sus lecciones y, al final, la evaluación.
+          const done = summary.lessonsRead + (summary.quiz?.passed === true ? 1 : 0);
           return (
             <LinkItem
               key={module.key}
@@ -109,6 +147,8 @@ export function AcademyHome() {
               label={module.title}
               detail={module.summary}
               meta={data.loaded ? `${summary.lessonsRead} de ${summary.lessonsTotal} lecciones leídas.${quiz}` : undefined}
+              badge={module.position}
+              strip={data.loaded ? { done, total: summary.lessonsTotal + 1 } : undefined}
             />
           );
         })}
@@ -146,19 +186,27 @@ export function ModuleView({ modulePosition }: { readonly modulePosition: number
                 : state.status === 'in-progress'
                   ? `Vas en ${state.read} de ${state.total} partes.`
                   : `${lesson.sections.length} partes. Sin leer.`;
+            const partsRead = state.status === 'read' ? lesson.sections.length : state.status === 'in-progress' ? state.read : 0;
             return (
               <LinkItem
                 key={lesson.key}
                 to={`/e1/${module.position}/${lesson.position}`}
                 label={lesson.title}
                 meta={data.loaded ? meta : undefined}
+                badge={`${module.position}.${lesson.position}`}
+                strip={data.loaded ? { done: partsRead, total: lesson.sections.length } : undefined}
               />
             );
           })}
       </ul>
       <h2 className="section-title">Evaluación</h2>
       <ul className="list">
-        <LinkItem to={`/e1/${module.position}/q`} label="Evaluación del tema" meta={quizLabel(module, summary)} />
+        <LinkItem
+          to={`/e1/${module.position}/q`}
+          label="Evaluación del tema"
+          meta={quizLabel(module, summary)}
+          badge={<IconQuiz small />}
+        />
       </ul>
       <DraftMark />
     </Screen>
@@ -257,9 +305,12 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
 
   return (
     <Screen heading={lesson.title} documentTitle={DOCUMENT_TITLE}>
-      <p className="small">
-        Parte {index + 1} de {sections.length}
-      </p>
+      <div className="lesson-progress">
+        <p className="small">
+          Parte {index + 1} de {sections.length}
+        </p>
+        <StageStrip done={index} total={sections.length} current={index} />
+      </div>
       {resumed && (
         <p className="notice notice--info">Sigues donde te quedaste. Para ver lo anterior, toca «Anterior».</p>
       )}
@@ -284,9 +335,17 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
       )}
       {saveFailed && <NotSaved />}
       {last && completed && (
-        <p className="notice notice--success" role="status">
-          Lección leída.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
-        </p>
+        <div className="earned">
+          <p className="notice notice--success" role="status">
+            Lección leída.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
+          </p>
+          {/* El logro se "pega" como sticker (movimiento firma). El texto de arriba ya lo dice. */}
+          {earned > 0 && (
+            <span className="sticker" aria-hidden="true">
+              +{earned}
+            </span>
+          )}
+        </div>
       )}
       <div className="stack">
         {last ? (
@@ -359,9 +418,16 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
           Acertaste {score.correct} de {score.total} ({score.pct} %)
         </h2>
         {score.passed ? (
-          <p className="notice notice--success" role="status">
-            Aprobaste. Se necesita {module.passThresholdPct} %.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
-          </p>
+          <div className="earned">
+            <p className="notice notice--success" role="status">
+              Aprobaste. Se necesita {module.passThresholdPct} %.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
+            </p>
+            {earned > 0 && (
+              <span className="sticker" aria-hidden="true">
+                +{earned}
+              </span>
+            )}
+          </div>
         ) : (
           <p className="notice notice--info">
             Aún no apruebas. Se necesita {module.passThresholdPct} %. Puedes intentarlo las veces que quieras.

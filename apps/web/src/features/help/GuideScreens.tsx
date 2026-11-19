@@ -74,24 +74,27 @@ export function ImmediateGuide() {
   const guide = findGuide(IMMEDIATE_GUIDE_KEY);
 
   return (
-    <Screen heading="Respira. Vamos paso a paso." documentTitle="Guía">
-      <section className="card" role="group" aria-label="Hora anotada">
-        <p className="card__label">Hora anotada</p>
+    <Screen heading="Respira. Vamos paso a paso." documentTitle="Guía" chat>
+      {/* Rediseño "Conversación de confianza": la hora es una nota del sistema, como la fecha en un chat. */}
+      <section className="chat-note" role="group" aria-label="Hora anotada">
+        <p className="chat-note__label">Hora anotada</p>
         {time !== null && (
-          <time className="card__value" dateTime={time.toISOString()}>
+          <time className="chat-note__value" dateTime={time.toISOString()}>
             {formatIncidentTime(time)}
           </time>
         )}
-        <p className="card__note">Aún no se guarda. Se pierde si sales o cierras.</p>
+        <p className="chat-note__hint">Aún no se guarda. Se pierde si sales o cierras.</p>
       </section>
 
-      <h2 className="section-title">Qué hacer ahora</h2>
+      <h2 className="group__title">Qué hacer ahora</h2>
       {guide !== undefined && <Steps guide={guide} />}
 
-      <EmergencyCall />
+      <div className="chat">
+        <EmergencyCall />
+      </div>
       <CallLineButton />
 
-      <h2 className="section-title">¿Qué está pasando?</h2>
+      <h2 className="group__title">¿Qué está pasando?</h2>
       <TypeList withDescriptions={false} />
 
       {/* Cierre de la guía (AC-1.1): Inicio → guía → anotar = 2 toques. */}
