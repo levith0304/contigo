@@ -134,3 +134,33 @@ describe('contenido (RF-10, C-29)', () => {
     expect(bytesText(doc)).toContain('/Filter /DCTDecode');
   });
 });
+
+describe('AC-5.4: los formatos de pago tienen exactamente el mismo contenido', () => {
+  const ALL: readonly ComplaintFormat[] = ['formal', 'simple', 'neutral', 'band', 'frame', 'compact'];
+
+  it('los 6 formatos producen el mismo texto (sin el pie), para los dos destinatarios', () => {
+    for (const target of ['authority', 'platform'] as const) {
+      const texts = ALL.map((format) => bodyText(layoutComplaint({ ...base, target }, format, formatDate)));
+      for (const text of texts) expect(text).toBe(texts[0]);
+    }
+  });
+
+  it('solo cambia la presentación: franja, marco o espacios; los adornos nunca llevan texto', () => {
+    const shapes = (format: ComplaintFormat) =>
+      layoutComplaint(base, format, formatDate).pages.flat().filter((op) => op.op === 'rect');
+    expect(shapes('formal')).toEqual([]);
+    expect(shapes('band').every((op) => op.op === 'rect' && op.fill !== undefined)).toBe(true);
+    expect(shapes('frame').every((op) => op.op === 'rect' && op.stroke !== undefined && op.fill === undefined)).toBe(true);
+    const pages = (format: ComplaintFormat) => layoutComplaint(base, format, formatDate).pages.length;
+    expect(pages('compact')).toBeLessThanOrEqual(pages('formal'));
+    // El PDF se escribe sin errores y dibuja los adornos (operadores de rectángulo).
+    expect(bytesText(layoutComplaint(base, 'band', formatDate))).toMatch(/ re f Q/);
+    expect(bytesText(layoutComplaint(base, 'frame', formatDate))).toMatch(/ re S Q/);
+  });
+
+  it('los formatos de pago llevan la marca en el pie, como el Formal; el neutro sigue siendo gratis y sin marca', () => {
+    for (const format of ['band', 'frame', 'compact'] as const) {
+      expect(footers(layoutComplaint(base, format, formatDate)).every((footer) => footer.includes(BRAND_FOOTER))).toBe(true);
+    }
+  });
+});

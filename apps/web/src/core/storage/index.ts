@@ -22,6 +22,7 @@ export {
 } from './secure-records-repository';
 export { createSettingsRepository, type SettingsRepository } from './settings-repository';
 export { createAcademyRepository, type AcademyRepository, type QuizAttempt } from './academy-repository';
+export { createCoinLedger, entryHash, GENESIS_HASH, verifyChain, type ChainCheck, type CoinDraft, type CoinLedger } from './coin-ledger';
 export { isPrecache, wipeLocalData, type WipeDeps, type WipeResult } from './wipe';
 export {
   createContentRepository,
@@ -44,6 +45,9 @@ export {
 } from './content-manifest';
 export type {
   AcademyProgress,
+  CoinEntry,
+  CoinKind,
+  UnlockedFormat,
   QuizResult,
   ContentSlot,
   CryptoMetaReplacement,

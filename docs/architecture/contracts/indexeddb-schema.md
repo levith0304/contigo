@@ -247,7 +247,8 @@ Requisito: doble confirmación, irreversible ([CONFIRMADO] RF-18). Pasos, en est
 | 1 | Implementada (Fase 1) | Crea `crypto_meta` (`keyPath: 'id'`) y `content` (`keyPath: 'key'`), sin índices |
 | 2 | Implementada (Fase 2, 2026-11-17) | Crea `secure_records` (`keyPath: 'id'`, único índice `kind`, no único) y `settings` (`keyPath: 'key'`, sin índices). Ver sección 10 |
 | 3 | Implementada (Fase 4, 2026-11-18) | Crea `academy_progress` (`keyPath: 'lessonKey'`, índice `moduleKey` no único) y `quiz_results` (`keyPath: 'moduleKey'`, sin índices). Ver sección 11 |
-| k > 3 | Sin asignar | Un paso por cada grupo de almacenes que se agregue (sección 9.1). El número se asigna al implementarlo |
+| 4 | Implementada (Fase 5, 2026-11-18) | Crea `coin_ledger` (`keyPath: 'entryId'`, índices únicos `seq` y `uniq`) y `unlocked_formats` (`keyPath: 'formatKey'`). Ver sección 12 |
+| k > 4 | Sin asignar | Un paso por cada grupo de almacenes que se agregue (sección 9.1). El número se asigna al implementarlo |
 
 Historial: en la Fase 0 esta tabla decía "1 = esquema inicial con los 9 almacenes". Esa versión nunca se ejecutó y la sustituye la fila de arriba.
 
@@ -515,3 +516,30 @@ interface QuizResult {
 - "Borrar mis datos" (RF-18) los elimina con el resto de la base.
 
 Estado de verificación: probado con `fake-indexeddb` (migración 2 → 3 con datos, instalación nueva igual a la actualizada) y en Edge real (e2e de la Fase 4).
+
+## 12. Fase 5: versión 4 de la base de datos (monedas)
+
+Requisitos: RF-25, RF-26, RF-27, RNF-4. Decisiones: `fase-5-decisiones.md` (D-13). Código: `apps/web/src/core/storage/coin-ledger.ts`, reglas en `apps/web/src/core/coins/`.
+
+```ts
+interface CoinEntry {
+  entryId: string;   // UUIDv4 del cliente
+  seq: number;       // 1, 2, 3… sin huecos (índice único)
+  kind: 'earn_lesson_first' | 'earn_lesson_repeat' | 'earn_quiz_first' | 'earn_quiz_repeat' | 'spend_format';
+  amount: number;    // > 0 ganar, < 0 gastar
+  refKey: string;    // m1-l1 | m1 | f1
+  occurredOn: string; // AAAA-MM-DD en America/Mexico_City (sin hora)
+  prevHash: string;  // hash del asiento anterior; el primero usa 64 ceros
+  hash: string;      // SHA-256 hex de [1, seq, entryId, kind, amount, refKey, occurredOn, prevHash]
+  uniq?: string;     // `${kind}:${refKey}` solo en earn_*_first y spend_format (índice único parcial)
+}
+interface UnlockedFormat { formatKey: string; ledgerEntryId: string }
+```
+
+**Cambios frente a §3.4 y §3.5:** `occurredOn` (solo el día) en lugar de `occurredAt`; `seq`, `prevHash` y `hash` nuevos (cadena, AC-5.3); `unlockedAt` no existe (el día está en el asiento de gasto).
+
+**Escritura:** el hash se calcula con WebCrypto antes de abrir la transacción; dentro de ella se comprueba que el último `seq` no cambió (si otra pestaña escribió, se reintenta). El repositorio solo usa `add()`. Gasto + desbloqueo van en una sola transacción sobre los dos almacenes.
+
+**Límite honesto (C-07):** la cadena no tiene clave secreta. Detecta cambios hechos a mano sin recalcular las huellas, pero alguien que conozca el formato puede rehacer una cadena entera. La validación fuerte es la del servidor con cuenta (Fase 6).
+
+Estado de verificación: `fake-indexeddb` (reglas, tope diario con días simulados, carreras entre pestañas, 7 tipos de alteración, migración 3 → 4) y Edge real (e2e de la Fase 5).

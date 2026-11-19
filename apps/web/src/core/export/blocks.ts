@@ -8,7 +8,7 @@
  * Courier tiene ancho fijo (600/1000 del tamaño): el ajuste de línea es exacto sin tablas.
  */
 import { wrap } from './layout';
-import { A4, type PdfDocument, type PdfImage, type PdfOp } from './pdf-writer';
+import { A4, type PdfDocument, type PdfImage, type PdfOp, type Rgb } from './pdf-writer';
 
 export type Block =
   | { readonly type: 'title'; readonly text: string }
@@ -33,6 +33,18 @@ export interface BlockStyle {
   readonly footer: (page: number, total: number) => string;
   /** Título de los metadatos del PDF. */
   readonly metaTitle: string;
+  /**
+   * Adornos de los formatos de pago (Fase 5, RF-26). SOLO dibujan: nunca cambian ni agregan texto,
+   * así el contenido es idéntico al de los gratuitos (AC-5.4).
+   */
+  readonly decoration?: {
+    /** Franja de color arriba de cada página. */
+    readonly band?: Rgb;
+    /** Borde alrededor de cada página. */
+    readonly frame?: Rgb;
+    /** Color de las líneas separadoras. */
+    readonly ruleColor?: Rgb;
+  };
 }
 
 const CHAR_WIDTH = 0.6;
@@ -88,7 +100,13 @@ export function renderBlocks(blocks: readonly Block[], style: BlockStyle, create
       case 'rule':
         ensure(12);
         y -= 6;
-        ops.push({ op: 'rule', x1: style.marginX, x2: A4.width - style.marginX, y });
+        ops.push({
+          op: 'rule',
+          x1: style.marginX,
+          x2: A4.width - style.marginX,
+          y,
+          ...(style.decoration?.ruleColor === undefined ? {} : { color: style.decoration.ruleColor }),
+        });
         y -= 6;
         break;
       case 'image': {
@@ -108,6 +126,18 @@ export function renderBlocks(blocks: readonly Block[], style: BlockStyle, create
   }
 
   const total = pages.length;
+  const decoration = style.decoration;
+  for (const page of pages) {
+    // Adornos primero: el texto queda encima.
+    const shapes: PdfOp[] = [];
+    if (decoration?.band !== undefined) {
+      shapes.push({ op: 'rect', x: 0, y: A4.height - 18, width: A4.width, height: 18, fill: decoration.band });
+    }
+    if (decoration?.frame !== undefined) {
+      shapes.push({ op: 'rect', x: 24, y: 24, width: A4.width - 48, height: A4.height - 48, stroke: decoration.frame, lineWidth: 1.5 });
+    }
+    page.unshift(...shapes);
+  }
   pages.forEach((page, index) => {
     page.push({
       op: 'text',

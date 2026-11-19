@@ -68,7 +68,7 @@ describe('migración de la versión 1 a la 2', () => {
 
     const v2 = await openDataDb();
     expect(v2.version).toBe(DB_VERSION);
-    expect(Array.from(v2.objectStoreNames).sort()).toEqual(['academy_progress', 'content', 'crypto_meta', 'quiz_results', 'secure_records', 'settings']);
+    expect(Array.from(v2.objectStoreNames).sort()).toEqual(['academy_progress', 'coin_ledger', 'content', 'crypto_meta', 'quiz_results', 'secure_records', 'settings', 'unlocked_formats']);
     expect(await v2.getAll('content')).toEqual(contentBefore);
     expect(await v2.get('crypto_meta', 'main')).toEqual(metaBefore);
 
@@ -144,7 +144,7 @@ describe('migración de la versión 2 a la 3 (Fase 4)', () => {
     v2.close();
 
     const v3 = await openDataDb();
-    expect(v3.version).toBe(3);
+    expect(v3.version).toBe(DB_VERSION);
     expect(await v3.getAll('secure_records')).toEqual(recordsBefore);
     expect(await v3.getAll('settings')).toEqual(settingsBefore);
     expect(await v3.get('crypto_meta', 'main')).toEqual(metaBefore);
@@ -163,6 +163,37 @@ describe('migración de la versión 2 a la 3 (Fase 4)', () => {
 
     resetIndexedDb();
     (await openPhase2()).close();
+    const upgraded = await openDataDb();
+    expect(describeStores(upgraded)).toEqual(freshStores);
+    upgraded.close();
+  });
+});
+
+describe('migración de la versión 3 a la 4 (Fase 5)', () => {
+  const openPhase4 = () => openWithUpgrade(DB_NAME, 3, (db, oldVersion) => runMigrations(db, oldVersion, 3));
+
+  it('conserva el avance de Aprender y agrega el libro de monedas vacío', async () => {
+    const v3 = await openPhase4();
+    const academy = createAcademyRepository(() => Promise.resolve(v3));
+    await academy.markSectionRead({ moduleKey: 'm1', lessonKey: 'm1-l1', sectionKey: 's1', allSectionKeys: ['s1'] });
+    const progressBefore = await v3.getAll('academy_progress');
+    expect(Array.from(v3.objectStoreNames)).not.toContain('coin_ledger');
+    v3.close();
+
+    const v4 = await openDataDb();
+    expect(v4.version).toBe(4);
+    expect(await v4.getAll('academy_progress')).toEqual(progressBefore);
+    expect(await v4.getAll('coin_ledger')).toEqual([]);
+    expect(await v4.getAll('unlocked_formats')).toEqual([]);
+    v4.close();
+  });
+
+  it('una instalación nueva llega a la misma estructura que una actualizada desde la 3', async () => {
+    const fresh = await openDataDb();
+    const freshStores = describeStores(fresh);
+    fresh.close();
+    resetIndexedDb();
+    (await openPhase4()).close();
     const upgraded = await openDataDb();
     expect(describeStores(upgraded)).toEqual(freshStores);
     upgraded.close();

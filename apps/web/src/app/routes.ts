@@ -22,6 +22,7 @@ export type RouteId =
   | '/a7'
   | '/a8'
   | '/e1'
+  | '/e2'
   | '/e1/1'
   | '/e1/1/1'
   | '/e1/1/2'
@@ -89,6 +90,8 @@ export const ROUTES: Readonly<Record<RouteId, RouteInfo>> = {
    * Números, no temas: la ruta no revela de qué trata (SEC-16).
    */
   '/e1': { title: 'Aprender', parent: '/', protected: false },
+  /** Mis monedas: saldo, tienda de formatos e historial (RF-25 a RF-27, Fase 5). Sin PIN. */
+  '/e2': { title: 'Aprender', parent: '/e1', protected: false },
   '/e1/1': { title: 'Aprender', parent: '/e1', protected: false },
   '/e1/1/1': { title: 'Aprender', parent: '/e1/1', protected: false },
   '/e1/1/2': { title: 'Aprender', parent: '/e1/1', protected: false },

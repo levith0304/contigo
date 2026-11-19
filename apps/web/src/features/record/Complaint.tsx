@@ -3,6 +3,7 @@
  *
  * - Se genera en el teléfono, sin conexión y sin cuenta. El generador se carga solo aquí.
  * - Tres formatos gratuitos con el mismo texto; solo cambia la presentación. El neutro no lleva marca.
+ * - Fase 5 (RF-27, AC-5.6): también los formatos desbloqueados con monedas, con el mismo texto.
  * - Datos de quien denuncia (nombre, teléfono, correo): opcionales, SOLO en el estado de esta
  *   pantalla (C-29). Se vacían al crear el PDF y al salir. Nunca se escriben en IndexedDB.
  * - Vista previa: el mismo contenido que tendrá el PDF (sin las imágenes del anexo).
@@ -10,6 +11,8 @@
 import { useEffect, useId, useState } from 'react';
 import type { Block, ComplaintFormat, ComplaintTarget, ReportIncident } from '../../core/export';
 import type { Incident } from '../../core/records';
+import { FREE_FORMAT_OPTIONS, PAID_FORMATS } from '../../content/formats';
+import { useCoins } from '../../services/coins';
 import { navigator } from '../../services/navigation';
 import { toPdfJpeg } from '../../services/pdf-images';
 import { createBlobUrl, releaseObjectUrl, vault } from '../../services/records';
@@ -24,11 +27,6 @@ const TARGETS: ReadonlyArray<{ value: ComplaintTarget; label: string; detail: st
   { value: 'platform', label: 'Una plataforma', detail: 'Para pedir que retiren el contenido y revisen la cuenta.' },
 ];
 
-const FORMATS: ReadonlyArray<{ value: ComplaintFormat; label: string; detail: string }> = [
-  { value: 'formal', label: 'Formal', detail: 'Letra estándar, para entregar en una oficina.' },
-  { value: 'simple', label: 'Sencillo', detail: 'Letra más grande y más espacio, fácil de leer.' },
-  { value: 'neutral', label: 'Neutro', detail: 'No dice con qué app se hizo.' },
-];
 
 type Ready = { url: string; fileName: string; pages: number; count: number; imagesFailed: number };
 
@@ -82,6 +80,8 @@ export function Complaint() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState<ComplaintTarget>('authority');
   const [format, setFormat] = useState<ComplaintFormat>('formal');
+  const wallet = useCoins();
+  const formats = [...FREE_FORMAT_OPTIONS, ...PAID_FORMATS.filter((option) => wallet.unlocked.has(option.key))];
   const [includeImages, setIncludeImages] = useState(true);
   const [person, setPerson] = useState({ name: '', phone: '', email: '' });
   const [previewData, setPreviewData] = useState<ReportIncident[] | null>(null);
@@ -263,14 +263,14 @@ export function Complaint() {
 
           <fieldset className="fieldset">
             <legend className="field__label">Formato</legend>
-            {FORMATS.map((option) => (
-              <label className="check option" key={option.value}>
+            {formats.map((option) => (
+              <label className="check option" key={option.style}>
                 <input
                   type="radio"
                   name={`${ids}-format`}
-                  checked={format === option.value}
+                  checked={format === option.style}
                   disabled={busy}
-                  onChange={() => setFormat(option.value)}
+                  onChange={() => setFormat(option.style)}
                 />
                 <span>
                   <span className="option__label">{option.label}</span>
@@ -278,7 +278,11 @@ export function Complaint() {
                 </span>
               </label>
             ))}
-            <p className="field__hint">Los tres son gratis y dicen lo mismo. Solo cambia cómo se ven.</p>
+            <p className="field__hint">
+              {formats.length > FREE_FORMAT_OPTIONS.length
+                ? 'Todos dicen lo mismo. Solo cambia cómo se ven. Formal, Sencillo y Neutro siempre son gratis.'
+                : 'Los tres son gratis y dicen lo mismo. Solo cambia cómo se ven.'}
+            </p>
           </fieldset>
 
           <fieldset className="fieldset">

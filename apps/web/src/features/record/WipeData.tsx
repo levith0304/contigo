@@ -46,7 +46,7 @@ export function WipeData() {
       <Screen heading={result.complete ? 'Listo. Se borraron tus datos.' : 'No pudimos terminar de borrar'} documentTitle="Mis datos">
         {result.complete ? (
           <p className="notice notice--success" role="status">
-            Se borró de este teléfono todo lo que guardaste en la app: registros, evidencias, tu PIN, tus preferencias y tu avance en Aprender.
+            Se borró de este teléfono todo lo que guardaste en la app: registros, evidencias, tu PIN, tus preferencias, tu avance en Aprender y tus monedas.
           </p>
         ) : (
           <>
@@ -152,6 +152,7 @@ export function WipeData() {
         <li>Tu PIN o frase de paso. Después podrás crear uno nuevo.</li>
         <li>Tus preferencias, como el modo de la app (vuelve a calculadora).</li>
         <li>Tu avance en Aprender: lecciones leídas y resultados de las evaluaciones.</li>
+        <li>Tus monedas y los formatos que desbloqueaste.</li>
       </ul>
       <p>No se borra:</p>
       <ul className="plain-list">

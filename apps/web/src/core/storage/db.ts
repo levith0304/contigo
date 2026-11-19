@@ -16,9 +16,9 @@ export const DB_NAME = 'pwa-data';
 /**
  * Versión de IndexedDB. Independiente de `crypto_meta.schema`.
  * 1: Fase 1 (`crypto_meta`, `content`). 2: Fase 2 (`secure_records`, `settings`).
- * 3: Fase 4 (`academy_progress`, `quiz_results`).
+ * 3: Fase 4 (`academy_progress`, `quiz_results`). 4: Fase 5 (`coin_ledger`, `unlocked_formats`).
  */
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export type DataDb = IDBPDatabase<DataDbSchema>;
 

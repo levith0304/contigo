@@ -16,11 +16,12 @@
 /**
  * Fase 3: contactos (RF-13), datos de la denuncia que no se guardan (C-29) y avisos por mensaje (RF-14).
  * Fase 4, paso 2: avance de Aprender en claro (RF-22) y respuestas del verificador de perfiles sin guardar (RF-23).
+ * Fase 5: monedas y formatos desbloqueados en claro, con el día de cada movimiento (`fase-5-decisiones.md`).
  * Fase 4, paso 3 (AC-4.11): el enlace que se revisa pasa por el servidor y llega a Google (RF-24). Fuentes:
  * `services/link-check.ts` (POST al mismo origen, sin cookies) y `apps/api` (sin registrar el enlace ni la IP;
  * límite por huella `HMAC(sal diaria, IP)` solo en memoria, `links-check.md` §7 y §8).
  */
-export const PRIVACY_VERSION = '2026-11-18.2';
+export const PRIVACY_VERSION = '2026-11-18.3';
 export const PRIVACY_STATUS: 'draft' | 'reviewed' = 'draft';
 
 export interface PrivacySection {
@@ -70,6 +71,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
       'El modo que elegiste: calculadora o nombre original.',
       'Si el navegador aceptó guardar tus datos de forma permanente.',
       'Qué lecciones de Aprender leíste y tu mejor resultado en cada evaluación. Sin fechas.',
+      'Tus monedas, los formatos que desbloqueaste y el día de cada movimiento, sin la hora.',
       'Una copia de la app, las guías y los teléfonos de ayuda, para que funcionen sin internet.',
     ],
   },
@@ -116,6 +118,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
       'Si alguien copia los datos del navegador, podría probar todos los PIN posibles en otra computadora. Una frase de paso larga lo hace mucho más difícil.',
       'Se puede saber cuántos registros hay y su tamaño aproximado, pero no lo que dicen.',
       'Tu avance en Aprender no se cifra. Quien abra los datos del navegador podría ver qué temas leíste.',
+      'Tus monedas tampoco se cifran. Quien abra los datos del navegador podría verlas o cambiarlas. La app avisa si el historial fue cambiado.',
       'Si alguien tiene tu teléfono en la mano, puede borrar tus datos desde "Olvidé mi PIN".',
       'Si borras los datos del navegador o desinstalas la app, se borra lo que guardaste.',
     ],
@@ -139,7 +142,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
     items: [
       'Para borrar un registro o una evidencia, ábrelo en Mi expediente.',
       'Para borrar todo, usa "Borrar mis datos". Se pide dos veces que lo confirmes.',
-      'Se borran tus registros, tu PIN, tus preferencias y tu avance en Aprender. No se puede deshacer.',
+      'Se borran tus registros, tu PIN, tus preferencias, tu avance en Aprender y tus monedas. No se puede deshacer.',
       'Las guías y las líneas de ayuda siguen funcionando, también sin internet.',
     ],
   },

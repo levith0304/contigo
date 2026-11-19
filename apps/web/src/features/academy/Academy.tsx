@@ -14,6 +14,7 @@ import type { ContentModule } from '../../core/storage';
 import { ACADEMY_MODULES, ACADEMY_REVIEW, moduleAt } from '../../content/academy';
 import { BASELINE_CONTENT } from '../../content/baseline';
 import { academyStore, useAcademyData } from '../../services/academy';
+import { coins, useCoins } from '../../services/coins';
 import { navigator } from '../../services/navigation';
 import { IconChevron } from '../../ui/icons';
 import { Screen } from '../../ui/Screen';
@@ -84,10 +85,19 @@ function quizLabel(module: ContentModule, summary: ReturnType<typeof moduleSumma
 
 export function AcademyHome() {
   const data = useAcademyData();
+  const wallet = useCoins();
   return (
     <Screen heading="Aprender" documentTitle={DOCUMENT_TITLE}>
       <p className="lead">Lecciones cortas, gratis y sin cuenta. Funcionan sin internet.</p>
       {data.unavailable && <NotSaved />}
+      <ul className="list">
+        <LinkItem
+          to="/e2"
+          label="Mis monedas"
+          detail="Saldo, historial y formatos de denuncia."
+          meta={wallet.loaded && !wallet.unavailable ? `${wallet.balance} monedas.` : undefined}
+        />
+      </ul>
       <ul className="list">
         {ACADEMY_MODULES.map((module) => {
           const summary = moduleSummary(module, data.progress, data.results);
@@ -162,14 +172,37 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
   const [index, setIndex] = useState(0);
   const [saveFailed, setSaveFailed] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [earned, setEarned] = useState(0);
+  // ¿Ya estaba leída al empezar esta visita? Decide si paga "primera vez" o "repaso" (D-13).
+  const [startCompleted, setStartCompleted] = useState<boolean | null>(null);
+  const seenThisVisit = useRef(new Set<string>());
+  const rewarded = useRef(false);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   const section = sections[index];
 
-  // RF-22: la sección que se muestra queda vista. Repetirla no cambia nada.
   useEffect(() => {
-    if (module === undefined || lesson === undefined || section === undefined) return;
+    if (lesson === undefined) return;
     let alive = true;
+    academyStore
+      .listProgress()
+      .then((all) => {
+        if (alive) setStartCompleted(all.some((item) => item.lessonKey === lesson.key && item.completed));
+      })
+      .catch(() => {
+        if (alive) setStartCompleted(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [lesson]);
+
+  // RF-22: la sección que se muestra queda vista. Repetirla no cambia nada.
+  // Espera a saber cómo empezó la visita, para no confundir una primera lectura con un repaso.
+  useEffect(() => {
+    if (module === undefined || lesson === undefined || section === undefined || startCompleted === null) return;
+    let alive = true;
+    seenThisVisit.current.add(section.key);
     academyStore
       .markSectionRead({
         moduleKey: module.key,
@@ -177,8 +210,15 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
         sectionKey: section.key,
         allSectionKeys: lesson.sections.map((item) => item.key),
       })
-      .then((progress) => {
+      .then(async (progress) => {
         if (alive) setCompleted(progress.completed);
+        // RF-25: monedas por leerla completa (primera vez) o por repasarla entera en esta visita.
+        const repeat = startCompleted && lesson.sections.every((item) => seenThisVisit.current.has(item.key));
+        const first = !startCompleted && progress.completed;
+        if (rewarded.current || (!first && !repeat)) return;
+        rewarded.current = true;
+        const amount = await coins.rewardLesson(lesson.key, repeat);
+        if (alive && amount > 0) setEarned(amount);
       })
       .catch(() => {
         if (alive) setSaveFailed(true);
@@ -186,7 +226,7 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
     return () => {
       alive = false;
     };
-  }, [module, lesson, section]);
+  }, [module, lesson, section, startCompleted]);
 
   // Al cambiar de sección, el foco va a su título (lector de pantalla); no en la primera.
   useEffect(() => {
@@ -225,7 +265,7 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
       {saveFailed && <NotSaved />}
       {last && completed && (
         <p className="notice notice--success" role="status">
-          Lección leída.
+          Lección leída.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
         </p>
       )}
       <div className="stack">
@@ -256,6 +296,7 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
   const [missing, setMissing] = useState(0);
   const [score, setScore] = useState<QuizScore | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [earned, setEarned] = useState(0);
   const resultHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -284,6 +325,11 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
         contentVersion: BASELINE_CONTENT.version,
       })
       .catch(() => setSaveFailed(true));
+    // RF-25: monedas solo al aprobar (D-13). Reprobar no paga nada.
+    setEarned(0);
+    if (result.passed) {
+      void coins.rewardQuiz(module.key, result.correct, true).then(setEarned);
+    }
   };
 
   if (score !== null) {
@@ -293,7 +339,9 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
           Acertaste {score.correct} de {score.total} ({score.pct} %)
         </h2>
         {score.passed ? (
-          <p className="notice notice--success">Aprobaste. Se necesita {module.passThresholdPct} %.</p>
+          <p className="notice notice--success" role="status">
+            Aprobaste. Se necesita {module.passThresholdPct} %.{earned > 0 ? ` Ganaste ${earned} monedas.` : ''}
+          </p>
         ) : (
           <p className="notice notice--info">
             Aún no apruebas. Se necesita {module.passThresholdPct} %. Puedes intentarlo las veces que quieras.

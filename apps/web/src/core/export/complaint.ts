@@ -13,7 +13,12 @@ import { formatBytes, type ReportIncident } from './layout';
 import type { PdfDocument } from './pdf-writer';
 
 export type ComplaintTarget = 'authority' | 'platform';
-export type ComplaintFormat = 'formal' | 'simple' | 'neutral';
+/**
+ * `formal`, `simple` y `neutral`: gratis siempre (RF-12). `band`, `frame` y `compact`: de pago con
+ * monedas (RF-26, Fase 5). Todos producen EXACTAMENTE el mismo texto (AC-3.2, AC-5.4).
+ */
+export type ComplaintFormat = 'formal' | 'simple' | 'neutral' | 'band' | 'frame' | 'compact';
+export const FREE_FORMATS: readonly ComplaintFormat[] = ['formal', 'simple', 'neutral'];
 
 export interface ComplainantData {
   readonly name?: string;
@@ -188,6 +193,45 @@ export const COMPLAINT_STYLES: Readonly<Record<ComplaintFormat, BlockStyle>> = {
     sectionGap: 12,
     // Sin marca (RF-12, AC-3.3).
     footer: pageNumber,
+    metaTitle: 'Documento',
+  },
+  // ---- De pago (RF-26): solo adornos y espacios; mismas letras y mismo texto. ----
+  band: {
+    body: 10,
+    small: 8,
+    heading: 12,
+    title: 15,
+    lineFactor: 1.35,
+    marginX: 60,
+    marginY: 64,
+    sectionGap: 12,
+    footer: (page, total) => `${pageNumber(page, total)} · ${BRAND_FOOTER}`,
+    metaTitle: 'Documento',
+    decoration: { band: [0.16, 0.42, 0.45], ruleColor: [0.16, 0.42, 0.45] },
+  },
+  frame: {
+    body: 10,
+    small: 8,
+    heading: 12,
+    title: 15,
+    lineFactor: 1.35,
+    marginX: 64,
+    marginY: 68,
+    sectionGap: 12,
+    footer: (page, total) => `${pageNumber(page, total)} · ${BRAND_FOOTER}`,
+    metaTitle: 'Documento',
+    decoration: { frame: [0.35, 0.35, 0.4] },
+  },
+  compact: {
+    body: 9,
+    small: 7.5,
+    heading: 11,
+    title: 13,
+    lineFactor: 1.25,
+    marginX: 40,
+    marginY: 44,
+    sectionGap: 9,
+    footer: (page, total) => `${pageNumber(page, total)} · ${BRAND_FOOTER}`,
     metaTitle: 'Documento',
   },
 };

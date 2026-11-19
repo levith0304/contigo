@@ -11,14 +11,14 @@ beforeEach(resetIndexedDb);
 const keepMigrating = (version: number) =>
   openWithUpgrade(DB_NAME, version, (db, oldVersion) => runMigrations(db, oldVersion, version));
 
-describe('apertura de la versión 3', () => {
-  it('usa el nombre neutro y crea exactamente los almacenes de las Fases 1, 2 y 4', async () => {
+describe('apertura de la versión 4', () => {
+  it('usa el nombre neutro y crea exactamente los almacenes de las Fases 1, 2, 4 y 5', async () => {
     const db = await openDataDb();
 
     expect(db.name).toBe('pwa-data');
-    expect(db.version).toBe(3);
-    expect(DB_VERSION).toBe(3);
-    expect(Array.from(db.objectStoreNames).sort()).toEqual(['academy_progress', 'content', 'crypto_meta', 'quiz_results', 'secure_records', 'settings']);
+    expect(db.version).toBe(4);
+    expect(DB_VERSION).toBe(4);
+    expect(Array.from(db.objectStoreNames).sort()).toEqual(['academy_progress', 'coin_ledger', 'content', 'crypto_meta', 'quiz_results', 'secure_records', 'settings', 'unlocked_formats']);
 
     // Fase 4 (§3.2 y §3.3): progreso por lección con índice por módulo; resultados por módulo.
     const phase4 = db.transaction(['academy_progress', 'quiz_results']);
@@ -28,6 +28,15 @@ describe('apertura de la versión 3', () => {
     expect(progress.index('moduleKey').unique).toBe(false);
     expect(phase4.objectStore('quiz_results').keyPath).toBe('moduleKey');
     expect(Array.from(phase4.objectStore('quiz_results').indexNames)).toEqual([]);
+
+    // Fase 5 (§12): libro con `seq` y `uniq` únicos; desbloqueos por formato.
+    const phase5 = db.transaction(['coin_ledger', 'unlocked_formats']);
+    const ledger = phase5.objectStore('coin_ledger');
+    expect(ledger.keyPath).toBe('entryId');
+    expect(Array.from(ledger.indexNames).sort()).toEqual(['seq', 'uniq']);
+    expect(ledger.index('seq').unique).toBe(true);
+    expect(ledger.index('uniq').unique).toBe(true);
+    expect(phase5.objectStore('unlocked_formats').keyPath).toBe('formatKey');
 
     const phase2 = db.transaction(['secure_records', 'settings']);
     const records = phase2.objectStore('secure_records');

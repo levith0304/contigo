@@ -20,7 +20,21 @@ export interface PdfImage {
 export type PdfOp =
   | { readonly op: 'text'; readonly x: number; readonly y: number; readonly size: number; readonly bold: boolean; readonly text: string }
   | { readonly op: 'image'; readonly image: number; readonly x: number; readonly y: number; readonly width: number; readonly height: number }
-  | { readonly op: 'rule'; readonly x1: number; readonly x2: number; readonly y: number };
+  | { readonly op: 'rule'; readonly x1: number; readonly x2: number; readonly y: number; readonly color?: Rgb }
+  /** Rectángulo de adorno (Fase 5, formatos de pago): relleno o solo borde. Nunca lleva texto. */
+  | {
+      readonly op: 'rect';
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+      readonly fill?: Rgb;
+      readonly stroke?: Rgb;
+      readonly lineWidth?: number;
+    };
+
+/** Color RGB, cada canal de 0 a 1. */
+export type Rgb = readonly [number, number, number];
 
 export interface PdfDocument {
   readonly pages: ReadonlyArray<ReadonlyArray<PdfOp>>;
@@ -46,6 +60,9 @@ export function pdfDate(date: Date): string {
   );
 }
 
+const channel = (value: number): string => Math.min(1, Math.max(0, value)).toFixed(3);
+const rgb = (color: Rgb): string => color.map(channel).join(' ');
+
 function contentStream(ops: ReadonlyArray<PdfOp>): Uint8Array[] {
   const parts: Uint8Array[] = [];
   for (const op of ops) {
@@ -55,8 +72,14 @@ function contentStream(ops: ReadonlyArray<PdfOp>): Uint8Array[] {
       parts.push(ascii(' Tj ET\n'));
     } else if (op.op === 'image') {
       parts.push(ascii(`q ${num(op.width)} 0 0 ${num(op.height)} ${num(op.x)} ${num(op.y)} cm /Im${op.image} Do Q\n`));
+    } else if (op.op === 'rule') {
+      const color = op.color === undefined ? '' : `${rgb(op.color)} RG `;
+      parts.push(ascii(`q ${color}0.5 w ${num(op.x1)} ${num(op.y)} m ${num(op.x2)} ${num(op.y)} l S Q\n`));
     } else {
-      parts.push(ascii(`q 0.5 w ${num(op.x1)} ${num(op.y)} m ${num(op.x2)} ${num(op.y)} l S Q\n`));
+      const fill = op.fill === undefined ? '' : `${rgb(op.fill)} rg `;
+      const stroke = op.stroke === undefined ? '' : `${rgb(op.stroke)} RG ${num(op.lineWidth ?? 1)} w `;
+      const paint = op.fill !== undefined && op.stroke !== undefined ? 'B' : op.fill !== undefined ? 'f' : 'S';
+      parts.push(ascii(`q ${fill}${stroke}${num(op.x)} ${num(op.y)} ${num(op.width)} ${num(op.height)} re ${paint} Q\n`));
     }
   }
   return parts;

@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react';
 import { Contacts } from '../features/contacts/Contacts';
 import { AcademyHome, LessonView, ModuleView, QuizView } from '../features/academy/Academy';
+import { CoinsScreen } from '../features/academy/Coins';
 import { Directory } from '../features/help/Directory';
 import { LinkCheck } from '../features/help/LinkCheck';
 import { ProfileCheck } from '../features/help/ProfileCheck';
@@ -46,6 +47,7 @@ const HEADINGS: Readonly<Record<Exclude<RouteId, '/'>, string>> = {
   '/a7': 'Revisar un perfil sospechoso',
   '/a8': 'Revisar un enlace',
   '/e1': 'Aprender',
+  '/e2': 'Mis monedas',
   '/e1/1': 'Aprender',
   '/e1/1/1': 'Aprender',
   '/e1/1/2': 'Aprender',
@@ -101,6 +103,7 @@ function ScreenFor({ route }: { readonly route: string }) {
   if (route === '/a7') return <ProfileCheck />;
   if (route === '/a8') return <LinkCheck />;
   if (route === '/e1') return <AcademyHome />;
+  if (route === '/e2') return <CoinsScreen />;
   if (route.startsWith('/e1/')) {
     const [, , modulePart, leaf] = route.split('/');
     const modulePosition = Number(modulePart);

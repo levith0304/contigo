@@ -150,8 +150,42 @@ export interface QuizResult {
   contentVersion: number;
 }
 
+export type CoinKind = 'earn_lesson_first' | 'earn_lesson_repeat' | 'earn_quiz_first' | 'earn_quiz_repeat' | 'spend_format';
+
 /**
- * Esquema de la versión 3. Al subir de versión se agrega aquí el almacén nuevo, junto con su
+ * Asiento del libro de monedas (RF-25, RF-27, RNF-4; `indexeddb-schema.md` §3.4 y §12).
+ * Solo se agrega, nunca se cambia ni se borra. Saldo = suma de `amount`.
+ *
+ * Cambios frente al contrato §3.4 (`fase-5-decisiones.md`):
+ * - `occurredOn` (solo el día, `AAAA-MM-DD` en hora de Ciudad de México) en lugar de `occurredAt`:
+ *   el tope diario y el historial necesitan el día; la hora no hace falta (menos datos en claro).
+ * - Cadena de hashes (AC-5.3): `seq` consecutivo desde 1, `prevHash` (huella del asiento anterior)
+ *   y `hash` = SHA-256 del asiento. Detecta alteraciones; no las impide (C-07).
+ */
+export interface CoinEntry {
+  /** UUIDv4 del cliente: idempotencia y fusión con el servidor (RF-31). */
+  entryId: string;
+  seq: number;
+  kind: CoinKind;
+  /** Entero: positivo al ganar, negativo al gastar. */
+  amount: number;
+  /** Clave opaca de lección (`m1-l1`), módulo (`m1`) o formato (`f1`). */
+  refKey: string;
+  occurredOn: string;
+  prevHash: string;
+  hash: string;
+  /** `${kind}:${refKey}` SOLO en `earn_*_first` y `spend_format`: índice único parcial (§3.4). */
+  uniq?: string;
+}
+
+/** Formato desbloqueado (RF-26, RF-27; §3.5). Apunta a su asiento de gasto. */
+export interface UnlockedFormat {
+  formatKey: string;
+  ledgerEntryId: string;
+}
+
+/**
+ * Esquema de la versión 4. Al subir de versión se agrega aquí el almacén nuevo, junto con su
  * paso en `migrations.ts`.
  */
 export interface DataDbSchema extends DBSchema {
@@ -163,4 +197,7 @@ export interface DataDbSchema extends DBSchema {
   /** Versión 3 (Fase 4). */
   academy_progress: { key: string; value: AcademyProgress; indexes: { moduleKey: string } };
   quiz_results: { key: string; value: QuizResult };
+  /** Versión 4 (Fase 5). */
+  coin_ledger: { key: string; value: CoinEntry; indexes: { seq: number; uniq: string } };
+  unlocked_formats: { key: string; value: UnlockedFormat };
 }

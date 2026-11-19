@@ -16,6 +16,7 @@ export { renderBlocks, type Block, type BlockStyle } from './blocks';
 export {
   BRAND_FOOTER,
   COMPLAINT_STYLES,
+  FREE_FORMATS,
   complaintBlocks,
   layoutComplaint,
   type ComplainantData,

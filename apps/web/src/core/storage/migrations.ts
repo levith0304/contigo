@@ -66,4 +66,17 @@ export function runMigrations(db: UpgradeDb, oldVersion: number, targetVersion: 
     // RF-21: mejor resultado por módulo (§3.3).
     ensureStore(db, 'quiz_results', { keyPath: 'moduleKey' });
   }
+
+  if (step(4)) {
+    // Fase 5. RF-25, RF-27, RNF-4: libro de solo agregar. `seq` único ordena la cadena de hashes;
+    // `uniq` único (y parcial: sin la propiedad no entra) garantiza un solo "primera vez" por
+    // lección o módulo y un solo gasto por formato (§3.4).
+    if (!db.objectStoreNames.contains('coin_ledger')) {
+      const ledger = db.createObjectStore('coin_ledger', { keyPath: 'entryId' });
+      ledger.createIndex('seq', 'seq', { unique: true });
+      ledger.createIndex('uniq', 'uniq', { unique: true });
+    }
+    // RF-26, RF-27: formatos desbloqueados (§3.5).
+    ensureStore(db, 'unlocked_formats', { keyPath: 'formatKey' });
+  }
 }
