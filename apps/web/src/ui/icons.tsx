@@ -27,6 +27,13 @@ export const IconBack = (p: IconProps) => (
   </Svg>
 );
 
+export const IconHome = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 11l8-7 8 7" />
+    <path d="M6 10v9h12v-9" />
+  </Svg>
+);
+
 export const IconExit = (p: IconProps) => (
   <Svg {...p}>
     <path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4" />

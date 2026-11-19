@@ -111,9 +111,11 @@ test.describe('Academia (RF-20 a RF-22)', () => {
       { lessonKey: 'm1-l1', moduleKey: 'm1', sectionsRead: lesson.sections.slice(0, total - 1).map((s) => s.key), completed: false },
     ]);
 
-    // Ahora la lee completa.
+    // Al volver, retoma en la primera parte sin leer (la última) y lo dice; "Anterior" sigue disponible.
     await page.getByRole('link', { name: new RegExp(`^${lesson.title}`) }).click();
-    for (let part = 1; part < total; part += 1) await page.getByRole('button', { name: 'Siguiente' }).click();
+    await expect(page.getByText(`Parte ${total} de ${total}`)).toBeVisible();
+    await expect(page.getByText('Sigues donde te quedaste.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Anterior' })).toBeVisible();
     await expect(page.getByText('Lección leída.')).toBeVisible();
     await page.getByRole('button', { name: 'Terminar lección' }).click();
     await expect(page.locator('h1')).toHaveText(MODULE.title);
@@ -335,5 +337,21 @@ test.describe('Revisar un enlace (RF-24): fallos de red', () => {
     await page.getByRole('button', { name: 'Revisar enlace' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await audit(page, info, '/a8 campo vacío');
+  });
+});
+
+test.describe('Navegación (reporte del responsable, 2026-11-18)', () => {
+  test('el botón Inicio lleva al inicio en un toque desde una pantalla profunda; no aparece en Inicio', async ({ page }, info) => {
+    await open(page, '/');
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveCount(0);
+    await open(page, '/e1/1/1');
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await audit(page, info, 'barra con Inicio');
+    await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+    await expect(page.locator('h1')).toHaveText('Hola. Aquí tienes apoyo.');
+    // También desde una pantalla con PIN pendiente o desde la tienda.
+    await open(page, '/e2');
+    await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+    await expect(page.locator('h1')).toHaveText('Hola. Aquí tienes apoyo.');
   });
 });

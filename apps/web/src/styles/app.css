@@ -478,6 +478,57 @@ a {
   color: var(--text-muted);
 }
 
+/* Resultados de la evaluación (RF-21): una tarjeta por pregunta. Correcta/incorrecta en palabras y en el borde. */
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card.feedback__item {
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  border-left-width: 6px;
+}
+
+.feedback__item p {
+  margin: 0;
+}
+
+.card.feedback__item--ok {
+  border-left-color: var(--success);
+}
+
+.card.feedback__item--bad {
+  border-left-color: var(--warn-text);
+}
+
+.feedback__label {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.feedback__prompt,
+.feedback__status,
+.feedback__key {
+  font-weight: 700;
+}
+
+.feedback__item--ok .feedback__status {
+  color: var(--success);
+}
+
+.feedback__item--bad .feedback__status {
+  color: var(--warn-text);
+}
+
+.feedback__explanation {
+  color: var(--text-muted);
+}
+
 .card {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,5 @@
 /** Barra global (RF-04, RF-19; fase-1-pantallas.md §4). En todas las rutas. Salir avisa a las demás pestañas. */
-import { IconBack, IconExit, IconInfo } from '../ui/icons';
+import { IconBack, IconExit, IconHome, IconInfo } from '../ui/icons';
 import { accessActions } from '../services/access';
 import { navigator } from '../services/navigation';
 import { notifyOtherTabs } from './other-tabs';
@@ -15,9 +15,23 @@ export function GlobalBar({ title, showBack }: GlobalBarProps) {
     <header className="bar">
       <nav aria-label="Barra principal" className="bar__actions-start">
         {showBack && (
-          <button type="button" className="icon-btn" aria-label="Atrás" onClick={() => navigator.back()}>
-            <IconBack />
-          </button>
+          <>
+            <button type="button" className="icon-btn" aria-label="Atrás" onClick={() => navigator.back()}>
+              <IconBack />
+            </button>
+            {/* Un toque para volver al inicio desde cualquier pantalla (sin retroceder paso a paso). */}
+            <a
+              className="icon-btn"
+              href="#/"
+              aria-label="Inicio"
+              onClick={(event) => {
+                event.preventDefault();
+                navigator.go('/');
+              }}
+            >
+              <IconHome />
+            </a>
+          </>
         )}
       </nav>
       <span className="bar__title">{title}</span>

@@ -175,6 +175,8 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
   const [earned, setEarned] = useState(0);
   // ¿Ya estaba leída al empezar esta visita? Decide si paga "primera vez" o "repaso" (D-13).
   const [startCompleted, setStartCompleted] = useState<boolean | null>(null);
+  // Se abrió en la primera parte sin leer (no en la 1): retoma donde se quedó.
+  const [resumed, setResumed] = useState(false);
   const seenThisVisit = useRef(new Set<string>());
   const rewarded = useRef(false);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -187,7 +189,19 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
     academyStore
       .listProgress()
       .then((all) => {
-        if (alive) setStartCompleted(all.some((item) => item.lessonKey === lesson.key && item.completed));
+        if (!alive) return;
+        const saved = all.find((item) => item.lessonKey === lesson.key);
+        const done = saved?.completed === true;
+        // Lección empezada y sin terminar: se abre en la primera parte que falta leer.
+        if (saved !== undefined && !done) {
+          const ordered = [...lesson.sections].sort((a, b) => a.position - b.position);
+          const firstUnread = ordered.findIndex((item) => !saved.sectionsRead.includes(item.key));
+          if (firstUnread > 0) {
+            setIndex(firstUnread);
+            setResumed(true);
+          }
+        }
+        setStartCompleted(done);
       })
       .catch(() => {
         if (alive) setStartCompleted(false);
@@ -246,6 +260,11 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
       <p className="small">
         Parte {index + 1} de {sections.length}
       </p>
+      {resumed && (
+        <p className="notice notice--info">Sigues donde te quedaste. Para ver lo anterior, toca «Anterior».</p>
+      )}
+      {/* Mientras se sabe dónde se quedó, no se muestra la parte 1 para luego saltar. */}
+      {startCompleted !== null && (
       <section className="stack" aria-labelledby={`${section.key}-title`}>
         <h2 className="section-title" id={`${section.key}-title`} ref={sectionHeading} tabIndex={-1}>
           {section.title ?? `Parte ${index + 1}`}
@@ -262,6 +281,7 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
           ),
         )}
       </section>
+      )}
       {saveFailed && <NotSaved />}
       {last && completed && (
         <p className="notice notice--success" role="status">
@@ -348,20 +368,30 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
           </p>
         )}
         {saveFailed && <NotSaved />}
-        <ol className="steps">
-          {score.feedback.map((item) => {
+        <h3 className="section-title">Revisa tus respuestas</h3>
+        <ol className="feedback">
+          {score.feedback.map((item, position) => {
             const question = questions.find((candidate) => candidate.key === item.questionKey);
             if (question === undefined) return null;
             const text = (key: string) => question.options.find((option) => option.key === key)?.text ?? '';
             return (
-              <li className="steps__item" key={item.questionKey}>
-                <span className="steps__verb">{question.prompt}</span>
-                <span className="steps__detail">
-                  {item.isCorrect ? 'Correcta. ' : 'Incorrecta. '}
-                  Tu respuesta: {text(item.chosenKey)}
-                </span>
-                {!item.isCorrect && <span className="steps__detail">Respuesta correcta: {text(item.correctKey)}</span>}
-                {question.explanation !== undefined && <span className="steps__detail">{question.explanation}</span>}
+              <li
+                className={`card feedback__item ${item.isCorrect ? 'feedback__item--ok' : 'feedback__item--bad'}`}
+                key={item.questionKey}
+              >
+                <p className="feedback__label">Pregunta {position + 1}</p>
+                <p className="feedback__prompt">{question.prompt}</p>
+                {/* El estado va en palabras, no solo en color (RNF-9). */}
+                <p className="feedback__status">{item.isCorrect ? '✓ Correcta' : '✗ Incorrecta'}</p>
+                <p>
+                  <span className="feedback__key">Tu respuesta:</span> {text(item.chosenKey)}
+                </p>
+                {!item.isCorrect && (
+                  <p>
+                    <span className="feedback__key">Respuesta correcta:</span> {text(item.correctKey)}
+                  </p>
+                )}
+                {question.explanation !== undefined && <p className="feedback__explanation">{question.explanation}</p>}
               </li>
             );
           })}

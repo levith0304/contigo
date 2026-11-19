@@ -45,5 +45,5 @@
 
 - **S5-1 y S5-2:** el libro en el teléfono se puede falsificar con conocimientos técnicos y el tope diario depende del reloj del teléfono. Aceptado; la validación fuerte llega con la cuenta (Fase 6).
 - **AC-5.5:** firma de la lista de revisión por el responsable.
-- **No publicado en Cloudflare** ni probado en teléfonos reales.
+- **Publicado en el sitio de pruebas** (2026-11-18, despliegue `74774eee`, a pedido del responsable): escaneo de llaves limpio antes de subir; el sitio sirve la versión con "Mis monedas" (comprobado en el navegador) y el verificador de enlaces sigue respondiendo con Google real. **No probado en teléfonos reales.**
 - **Siguen los bloqueos de publicación** de fases anteriores (D-18, AC-2.10, AC-3.4, AC-3.7, AC-4.10).
