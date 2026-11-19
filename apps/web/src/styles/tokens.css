@@ -1,0 +1,94 @@
+/* Tokens de docs/design/design-tokens.json. Contrastes calculados en la Fase 0 (§2.2). */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f7f5f2;
+  --surface: #ffffff;
+  --surface-alt: #edeae5;
+  --text: #1e2a30;
+  --text-muted: #46555d;
+  --primary: #1d5c70;
+  --on-primary: #ffffff;
+  --link: #1a5470;
+  --exit: #2b3640;
+  --on-exit: #ffffff;
+  --border: #7c8a91;
+  --focus: #1747b8;
+  --danger: #9a2b2b;
+  --warn-bg: #fff1d6;
+  --warn-text: #6b4200;
+  --info-bg: #e3eff3;
+  --info-text: #17485a;
+  --success: #1f6b45;
+
+  --on-danger: #ffffff;
+  --calc-bg: #20262b;
+
+  /* Fondo de contención: tonos cercanos a --bg. Contraste del texto calculado ≥ 12.38
+     (claro) y ≥ 13.89 (oscuro); --text-muted ≥ 6.51; --primary ≥ 6.28. */
+  --ambient-1: #e8f1f2;
+  --ambient-2: #eeeaf3;
+  --ambient-3: #f3eee6;
+  --shadow-soft: 0 6px 20px rgb(17 23 27 / 0.08), 0 1px 3px rgb(17 23 27 / 0.06);
+  --shadow-lift: 0 10px 30px rgb(29 92 112 / 0.22);
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --fs-caption: 0.875rem;
+  --fs-body: 1rem;
+  --fs-body-lg: 1.125rem;
+  --fs-h3: 1.25rem;
+  --fs-h2: 1.5rem;
+  --fs-h1: 1.75rem;
+  --lh-body: 1.5;
+  --lh-heading: 1.25;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --gutter: 1rem;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --touch-min: 3rem;
+  --touch-comfort: 3.5rem;
+  --help-min: 4.5rem;
+  --bar-h: 3.5rem;
+  --content-max: 30rem;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11171b;
+    --surface: #1a2227;
+    --surface-alt: #232d33;
+    --text: #e9eef0;
+    --text-muted: #b2bec4;
+    --primary: #86c8db;
+    --on-primary: #0a1a20;
+    --link: #9ed5e6;
+    --exit: #d9e0e4;
+    --on-exit: #11171b;
+    --border: #7f8e96;
+    --focus: #8fb4ff;
+    --danger: #f0a3a3;
+    --warn-bg: #33270f;
+    --warn-text: #f2d49a;
+    --info-bg: #16303a;
+    --info-text: #b8e2ef;
+    --success: #8fd2ab;
+    --on-danger: #2a0b0b;
+    --shadow-card: none;
+    --ambient-1: #0f2329;
+    --ambient-2: #161a2b;
+    --ambient-3: #1a1f24;
+    --shadow-soft: 0 6px 24px rgb(0 0 0 / 0.35);
+    --shadow-lift: 0 10px 32px rgb(134 200 219 / 0.18);
+  }
+}

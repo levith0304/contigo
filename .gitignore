@@ -1,0 +1,16 @@
+# Secretos: nunca al repositorio (RNF-1, AC-4.6). La plantilla sin secretos es apps/api/.env.example.
+.env
+.env.*
+!.env.example
+
+# Dependencias, builds y resultados de pruebas.
+node_modules/
+dist/
+test-results/
+playwright-report/
+
+# Estado local de wrangler (pages dev).
+.wrangler/
+
+# Ajustes locales de Claude Code (personales).
+.claude/settings.local.json

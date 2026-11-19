@@ -1,0 +1,152 @@
+{
+  "$description": "Tokens de diseño base de Contigo (FASE 0, documento de especificación; no es código de funcionalidades). Estado: [PROPUESTA] salvo que se indique. Los contrastes se calcularon con la fórmula WCAG 2.x de luminancia relativa en un script de Python (ver direccion-visual.md, sección 2.2). No se verificó el renderizado real ni con tecnologías de asistencia [NO VERIFICADO].",
+  "$version": "0.1.0-fase0",
+  "$lang": "es-MX",
+  "meta": {
+    "accesibilidadObjetivo": "WCAG 2.2 AA [PROPUESTA]",
+    "fuentesExternas": "Prohibidas (sin CDN ni Google Fonts). Solo fuentes del sistema o autohospedadas.",
+    "referenciasRequisitos": ["RF-33", "RNF-9", "RNF-8", "RF-15"]
+  },
+  "color": {
+    "light": {
+      "bg": "#F7F5F2",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#EDEAE5",
+      "text": "#1E2A30",
+      "textMuted": "#46555D",
+      "primary": "#1D5C70",
+      "onPrimary": "#FFFFFF",
+      "link": "#1A5470",
+      "exit": "#2B3640",
+      "onExit": "#FFFFFF",
+      "border": "#7C8A91",
+      "focus": "#1747B8",
+      "danger": "#9A2B2B",
+      "onDanger": "#FFFFFF",
+      "warnBg": "#FFF1D6",
+      "warnText": "#6B4200",
+      "infoBg": "#E3EFF3",
+      "infoText": "#17485A",
+      "success": "#1F6B45"
+    },
+    "dark": {
+      "bg": "#11171B",
+      "surface": "#1A2227",
+      "surfaceAlt": "#232D33",
+      "text": "#E9EEF0",
+      "textMuted": "#B2BEC4",
+      "primary": "#86C8DB",
+      "onPrimary": "#0A1A20",
+      "link": "#9ED5E6",
+      "exit": "#D9E0E4",
+      "onExit": "#11171B",
+      "border": "#7F8E96",
+      "focus": "#8FB4FF",
+      "danger": "#F0A3A3",
+      "onDanger": "#2A0B0B",
+      "warnBg": "#33270F",
+      "warnText": "#F2D49A",
+      "infoBg": "#16303A",
+      "infoText": "#B8E2EF",
+      "success": "#8FD2AB"
+    },
+    "contrastesCalculados": {
+      "$nota": "Razón de contraste WCAG calculada con script Python (luminancia relativa sRGB). Umbrales: texto normal 4.5, texto grande y componentes de interfaz 3.",
+      "light": {
+        "text/bg": 13.5, "text/surface": 14.69, "textMuted/bg": 7.1, "textMuted/surface": 7.73,
+        "onPrimary/primary": 7.45, "onExit/exit": 12.32, "onDanger/danger": 7.62,
+        "warnText/warnBg": 7.82, "infoText/infoBg": 8.48, "primary/bg": 6.85, "link/bg": 7.58,
+        "border/bg": 3.27, "border/surface": 3.56, "focus/bg": 7.34, "success/bg": 5.94
+      },
+      "dark": {
+        "text/bg": 15.45, "text/surface": 13.79, "textMuted/bg": 9.51, "textMuted/surface": 8.49,
+        "onPrimary/primary": 9.56, "onExit/exit": 13.54, "onDanger/danger": 9.1,
+        "warnText/warnBg": 10.2, "infoText/infoBg": 9.99, "primary/bg": 9.72, "link/bg": 11.28,
+        "border/bg": 5.34, "border/surface": 4.77, "focus/bg": 8.73, "success/bg": 10.3
+      }
+    }
+  },
+  "discretoTemas": {
+    "$nota": "[PROPUESTA] Colores de las versiones del modo discreto (RF-15). Solo aplican a manifiesto (theme_color/background_color), splash e ícono, y a la UI si el usuario decide el Nivel 2 [PENDIENTE]. Contrastes calculados con el mismo script.",
+    "contigo": { "nombre": "Contigo", "theme": "#1D5C70", "fondo": "#F7F5F2" },
+    "calculadora": {
+      "nombre": "Calculadora", "fondo": "#20262B", "tecla": "#3A444B", "acento": "#7FB89A", "texto": "#F2F5F4",
+      "contrastes": { "texto/fondo": 13.94, "texto/tecla": 9.08, "acento/fondo": 6.72, "textoOscuro/acento": 7.51 }
+    },
+    "notas": {
+      "nombre": "Bloc de notas", "fondo": "#FBF7EC", "acento": "#3E5C76", "texto": "#2A2F36",
+      "contrastes": { "texto/papel": 12.59, "acento/papel": 6.55, "blanco/acento": 7.01 }
+    },
+    "clima": {
+      "nombre": "Clima", "fondo": "#2F5D7C", "tarjeta": "#E6F0F6", "texto": "#FFFFFF", "textoTarjeta": "#14232D",
+      "contrastes": { "texto/fondo": 7.05, "textoTarjeta/tarjeta": 13.88 }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "base": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Noto Sans\", \"Helvetica Neue\", Arial, sans-serif",
+      "mono": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace"
+    },
+    "baseSizePx": 16,
+    "lineHeight": { "body": 1.5, "heading": 1.25 },
+    "weight": { "regular": 400, "medium": 500, "bold": 700 },
+    "scalePxAt100": {
+      "caption": 14,
+      "body": 16,
+      "bodyLarge": 18,
+      "h3": 20,
+      "h2": 24,
+      "h1": 28,
+      "display": 34,
+      "pinDigit": 28
+    },
+    "textSizeSettingRF33": {
+      "$nota": "[PROPUESTA] El documento solo dice 'cambiar el tamaño del texto' sin niveles. Se proponen 3 niveles que multiplican el tamaño base; el diseño debe tolerar hasta 200 % sin pérdida de contenido (WCAG 1.4.4).",
+      "normal": 1.0,
+      "grande": 1.25,
+      "muyGrande": 1.5,
+      "maximoSoportadoLayout": 2.0
+    },
+    "minInputFontPx": 16
+  },
+  "spacing": {
+    "unitPx": 4,
+    "scale": { "0": 0, "1": 4, "2": 8, "3": 12, "4": 16, "5": 24, "6": 32, "7": 48, "8": 64 },
+    "pageGutterPx": 16,
+    "minGapBetweenTargetsPx": 8
+  },
+  "radius": { "sm": 8, "md": 12, "lg": 16, "pill": 999 },
+  "size": {
+    "touchTargetMinPx": 48,
+    "touchTargetComfortPx": 56,
+    "helpButtonMinHeightPx": 72,
+    "exitButtonMinPx": { "width": 72, "height": 48 },
+    "globalBarHeightPx": 56,
+    "pinKeyPx": 64,
+    "iconPx": { "sm": 20, "md": 24, "lg": 32 },
+    "focusRingPx": 3,
+    "focusRingOffsetPx": 2,
+    "borderPx": 1
+  },
+  "motion": {
+    "durationMs": { "fast": 120, "base": 200 },
+    "quickExitMs": 0,
+    "respectPrefersReducedMotion": true
+  },
+  "elevation": {
+    "$nota": "Se prefiere borde antes que sombra para sobriedad.",
+    "none": "none",
+    "card": "0 1px 2px rgba(0,0,0,0.08)",
+    "sheet": "0 -2px 12px rgba(0,0,0,0.16)"
+  },
+  "zIndex": { "content": 0, "sheet": 100, "dialog": 200, "globalBar": 1000 },
+  "states": {
+    "$nota": "Ningún estado depende solo del color (WCAG 1.4.1): añadir texto, ícono o borde.",
+    "focusVisible": "anillo 3px color.focus con offset 2px",
+    "pressed": "oscurecer fondo 8 % (claro) / aclarar 8 % (oscuro)",
+    "disabled": "texto atenuado + etiqueta explicativa visible; evitar deshabilitar acciones de ayuda",
+    "error": "borde 2px color.danger + texto de error + ícono",
+    "offline": "banda infoBg/infoText, no usa advertencia"
+  },
+  "breakpoints": { "$nota": "Mobile-first; RNF-8", "sm": 360, "md": 600, "lg": 900 }
+}

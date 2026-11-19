@@ -1,0 +1,870 @@
+/* Estructura base (fase-1-pantallas.md §1). Sin animación entre pantallas; Salir: 0 ms. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/*
+ * Escritorio (decisión del responsable): la app no se estira. Marco centrado de 480 px con fondo
+ * sólido del tema y sombra suave, como un teléfono flotando; el fondo animado llena los lados.
+ * Evita que la pantalla se lea de lejos en un monitor grande. En teléfonos no cambia nada.
+ */
+@media (min-width: 600px) {
+  #root {
+    position: relative;
+    max-width: 480px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    background: var(--bg);
+    box-shadow:
+      0 0 0 1px rgb(124 138 145 / 0.25),
+      0 24px 64px rgb(17 23 27 / 0.18);
+  }
+
+  .bar {
+    border-radius: 0;
+  }
+
+  /* El aviso flotante se queda dentro del marco. */
+  .toast {
+    max-width: calc(480px - 2 * var(--gutter));
+  }
+}
+
+/*
+ * Fondo de contención (decisión del responsable, cierre Fase 1). Capa fija detrás de todo,
+ * movida SOLO con `transform` (compuesta en GPU, sin repintar ni recalcular diseño). Ciclo de
+ * 14 s, como una respiración lenta. Se apaga con `prefers-reduced-motion`.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 25% 30%, var(--ambient-1), transparent 70%),
+    radial-gradient(45% 40% at 75% 65%, var(--ambient-2), transparent 70%),
+    radial-gradient(35% 30% at 60% 20%, var(--ambient-3), transparent 70%);
+  will-change: transform;
+  animation: ambient-breathe 14s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-breathe {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: var(--lh-heading);
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Cobertura de Salir y de segundo plano: fondo liso, sin texto ni marca. */
+.exit-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: var(--calc-bg);
+}
+
+/* En modo transparente la pantalla de salida usa el fondo de Contigo. */
+[data-appearance="transparent"] .exit-cover {
+  background: var(--bg);
+}
+
+.privacy-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: var(--bg);
+}
+
+/* ---------- Barra global (RF-04, §4) ---------- */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--bar-h);
+  padding: max(var(--sp-2), env(safe-area-inset-top)) max(var(--sp-2), env(safe-area-inset-right))
+    var(--sp-2) max(var(--sp-2), env(safe-area-inset-left));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.bar__title {
+  flex: 1 1 0;
+  min-width: 6rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.bar__actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-inline-start: auto;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.icon-btn:active {
+  background: var(--surface-alt);
+}
+
+.icon-btn__label {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .icon-btn--labeled {
+    display: inline-flex;
+    gap: var(--sp-2);
+    padding-inline: var(--sp-3);
+  }
+
+  .icon-btn--labeled .icon-btn__label {
+    display: inline;
+  }
+}
+
+.exit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 4.5rem;
+  min-height: var(--touch-min);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--exit);
+  color: var(--on-exit);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+
+.icon--sm {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- Banda sin conexión (§14.1) ---------- */
+.offline {
+  min-height: 2.5rem;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: var(--fs-caption);
+}
+
+/* ---------- Página ---------- */
+.page {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--sp-4) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.page__title {
+  font-size: var(--fs-h2);
+}
+
+.page__title:focus {
+  outline: none;
+}
+
+.lead {
+  color: var(--text-muted);
+}
+
+/* ---------- Botones ---------- */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  /* Áreas de toque amplias para manos temblorosas: ≥ 60 px de alto. */
+  min-height: 3.75rem;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-lg);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn--primary {
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-soft);
+}
+
+.btn--secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn:active {
+  filter: brightness(0.92);
+}
+
+/*
+ * Botón de ayuda (RF-01), elemento central de Inicio (decisión del responsable, cierre Fase 1).
+ * Color primario (no rojo), texto grande y centrado. Pulso suave en una capa propia, animada
+ * SOLO con `transform` y `opacity` (GPU). 3 ciclos y se detiene: atrae la vista al llegar sin
+ * moverse indefinidamente (WCAG 2.2.2). Sin movimiento con `prefers-reduced-motion`.
+ */
+.help-btn {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 9rem;
+  margin-block: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-lift);
+}
+
+.help-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--primary);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: help-pulse 2.4s ease-out 0.6s 3;
+}
+
+@keyframes help-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.08, 1.18);
+    opacity: 0;
+  }
+}
+
+.help-btn__label {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: var(--lh-heading);
+}
+
+.help-btn__hint {
+  font-size: var(--fs-body);
+  opacity: 0.92;
+}
+
+/* ---------- Lista de opciones ---------- */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.list__item {
+  border-bottom: 1px solid var(--border);
+}
+
+.list__link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-comfort);
+  padding: var(--sp-2) var(--sp-1);
+  color: var(--text);
+  font-size: var(--fs-body-lg);
+  text-decoration: none;
+}
+
+.list__text {
+  flex: 1;
+}
+
+.list__meta {
+  color: var(--text-muted);
+}
+
+/* ---------- Avisos ---------- */
+.notice {
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+}
+
+.notice--info {
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: var(--fs-caption);
+}
+
+.notice--warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sp-5) + env(safe-area-inset-bottom));
+  z-index: 900;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--gutter));
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-md);
+  background: var(--exit);
+  color: var(--on-exit);
+}
+
+/*
+ * Llamar al 911: acento de emergencia (decisión del responsable, cierre Fase 1) para que no se
+ * confunda con el botón principal ni con Salir. onDanger/danger: 7.62 claro, 9.10 oscuro.
+ * Sin parpadeo.
+ */
+.btn--emergency {
+  border: 0;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: var(--fs-body-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ---------- Contenido de ayuda (RF-02, RF-03) ---------- */
+.section-title {
+  font-size: var(--fs-h3);
+}
+
+.intro {
+  font-size: var(--fs-body-lg);
+}
+
+.small {
+  font-size: var(--fs-caption);
+}
+
+.list__desc {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.steps__item {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  column-gap: var(--sp-2);
+  counter-increment: paso;
+}
+
+.steps__item::before {
+  content: counter(paso);
+  grid-row: span 2;
+  color: var(--primary);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: var(--lh-heading);
+}
+
+.steps__verb {
+  font-size: var(--fs-body-lg);
+  font-weight: 700;
+}
+
+.steps__detail {
+  color: var(--text-muted);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.card__label,
+.card__note {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.card__value {
+  font-size: var(--fs-body-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.card__title {
+  font-size: var(--fs-h3);
+  font-weight: 500;
+}
+
+.card__phone {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.content-mark {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: var(--fs-caption);
+}
+
+/* ---------- PIN (§10, §11) ---------- */
+.pin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.pin__dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 2.5rem;
+  align-items: center;
+}
+
+.pin__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.pin-message {
+  min-height: 3rem;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+}
+
+.key {
+  min-height: 4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.key--text {
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.key--submit {
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.key:disabled {
+  color: var(--text-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.key--submit:disabled {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+}
+
+.countdown {
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.field__label {
+  font-weight: 500;
+}
+
+.field__input {
+  min-height: var(--touch-comfort);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: max(1rem, 16px);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: var(--sp-1) 0 0;
+  accent-color: var(--primary);
+  flex: none;
+}
+
+details > summary {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  color: var(--link);
+  cursor: pointer;
+}
+
+details > p {
+  color: var(--text-muted);
+}
+
+/* Sin movimiento si el sistema lo pide: ni fondo ni pulso. */
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .help-btn::after {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .help-btn,
+  .icon-btn {
+    transition: filter 120ms ease, background-color 120ms ease;
+  }
+}
+
+/* ---------- Expediente (Fase 2: RF-05, RF-06, RF-07) ---------- */
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset > legend {
+  margin-bottom: var(--sp-2);
+  padding: 0;
+  font-size: var(--fs-body-lg);
+}
+
+.field__hint {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.field__optional {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.field__error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.field__input[aria-invalid="true"] {
+  border: 2px solid var(--danger);
+}
+
+.field__input--area {
+  min-height: 9rem;
+  resize: vertical;
+  line-height: var(--lh-body);
+}
+
+/* Botón compacto dentro de una fila (Quitar). 48 px de alto: cumple 2.5.8. */
+.btn--inline {
+  flex: none;
+  width: auto;
+  min-height: var(--touch-min);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* Acción irreversible: mismo par de color que el 911, ya medido (7.62 claro, 9.10 oscuro). */
+.btn--danger {
+  border: 0;
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.notice--success {
+  border: 1px solid var(--success);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.evidence-list__thumb {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.evidence-list__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.evidence-list__url {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: var(--fs-caption);
+}
+
+.evidence-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence__image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.timeline__date {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline__text {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.record-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* Lista simple con viñetas (Borrar mis datos). */
+.plain-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+}
+
+/* Opciones con ícono (Ajustes, RF-15). */
+.option {
+  align-items: center;
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.option .option__icon {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+}
+
+.option__label {
+  display: block;
+  font-weight: 600;
+}
+
+/* Vista previa de la denuncia (RF-12). */
+.preview {
+  gap: var(--sp-2);
+}
+
+.preview__title {
+  font-size: var(--fs-h3);
+}
+
+.preview__heading {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-body-lg);
+}
+
+.preview__strong {
+  font-weight: 700;
+}
+
+.preview hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+}

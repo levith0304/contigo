@@ -1,0 +1,230 @@
+/**
+ * API de Contigo, Fase 4 (D-17: local, sin base de datos). Contrato: `docs/architecture/contracts/
+ * openapi.yaml` (`/health`, `/v1/links/check`) y `links-check.md`.
+ *
+ * Privacidad (links-check §8):
+ * - Sin registro automático de peticiones de Fastify: nunca se registra el enlace, la IP ni la
+ *   llave. Por petición se registra solo `request_id`, ruta, estado, duración y resultado.
+ * - Las respuestas de error no repiten el enlace.
+ * Seguridad: cabeceras restrictivas, CORS con lista blanca y sin credenciales, cuerpo ≤ 4 KiB.
+ */
+import { randomUUID } from 'node:crypto';
+import type { Writable } from 'node:stream';
+import Fastify, {
+  LogController,
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from 'fastify';
+import type { ApiConfig } from './config.ts';
+import { checkLinkCore } from './links/core.ts';
+import type { ThreatProvider } from './links/provider.ts';
+import { createDailyBudget, createRateLimiter, type RateDecision } from './links/rate-limit.ts';
+
+// Textos y nombre del proveedor: en `links/core.ts`, compartidos con la función de Cloudflare.
+export { DISCLAIMERS, THREAT_LABELS } from './links/core.ts';
+
+const PROBLEM_BASE = 'https://contigo.example/problems/';
+const MAX_BODY_BYTES = 4096;
+
+export interface AppDeps {
+  config: ApiConfig;
+  provider: ThreatProvider;
+  /** Base de datos, si hay. `/health` responde 503 si no contesta (OpenAPI). */
+  database?: { ping(): Promise<boolean> } | null;
+  /** Destino de los registros (pruebas). Por defecto, la salida estándar. */
+  logStream?: Writable;
+  now?: () => number;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Resultado para el registro: nunca el enlace. */
+    linkResult?: 'no_known_threats' | 'threat_detected' | 'error' | 'invalid' | 'rate_limited';
+  }
+}
+
+function problem(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  status: number,
+  code: string,
+  title: string,
+  detail: string,
+  extra: Record<string, unknown> = {},
+): FastifyReply {
+  return reply
+    .code(status)
+    .type('application/problem+json')
+    .send({
+      type: `${PROBLEM_BASE}${code}`,
+      title,
+      status,
+      detail,
+      code,
+      instance: `urn:request:${request.id}`,
+      request_id: request.id,
+      ...extra,
+    });
+}
+
+function rateHeaders(reply: FastifyReply, decision: RateDecision): void {
+  reply.header('RateLimit-Limit', String(decision.limit));
+  reply.header('RateLimit-Remaining', String(decision.remaining));
+  reply.header('RateLimit-Reset', String(decision.resetSeconds));
+}
+
+export function buildApp(deps: AppDeps): FastifyInstance {
+  const { config, provider } = deps;
+  const now = deps.now ?? Date.now;
+  const linkLimiter = createRateLimiter(
+    [
+      { limit: 10, ms: 60_000 },
+      { limit: 60, ms: 3_600_000 },
+    ],
+    now,
+  );
+  const healthLimiter = createRateLimiter([{ limit: 60, ms: 60_000 }], now);
+  const budget = createDailyBudget(config.dailyBudget, now);
+
+  const app = Fastify({
+    logger: {
+      level: 'info',
+      ...(deps.logStream === undefined ? {} : { stream: deps.logStream }),
+      // Sin serializar petición ni respuesta: ni URL completa ni IP.
+      serializers: { req: () => ({}), res: () => ({}) },
+      // Sin `pid` ni `hostname` del servidor: el registro lleva solo lo necesario.
+      base: null,
+    },
+    // Sin los registros automáticos de Fastify (forma de Fastify 5.x; la opción suelta está obsoleta).
+    logController: new LogController({ disableRequestLogging: true }),
+    bodyLimit: MAX_BODY_BYTES,
+    // `1`: solo el proxy inmediato (salto 0, el que abrió la conexión). Nunca la cadena entera (S4-1).
+    trustProxy: config.trustProxy === 1 ? (_address: string, hop: number) => hop < 1 : config.trustProxy,
+    // Id propio: no se acepta el de la petición.
+    requestIdHeader: false,
+    genReqId: () => randomUUID(),
+    ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false } },
+  });
+
+  // Solo JSON (links-check §2). Fastify trae un lector de texto plano que se quita: así un
+  // `text/plain` es 415, no 400.
+  app.removeContentTypeParser('text/plain');
+
+  // ---------- Cabeceras de seguridad y CORS ----------
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    reply.header('Cross-Origin-Resource-Policy', 'same-site');
+    reply.header('X-Request-Id', request.id);
+    const origin = request.headers.origin;
+    if (origin !== undefined && config.corsAllowedOrigins.includes(origin)) {
+      reply.header('Access-Control-Allow-Origin', origin);
+      reply.header('Vary', 'Origin');
+    }
+  });
+
+  // Un registro mínimo por petición (links-check §8.2).
+  app.addHook('onResponse', async (request, reply) => {
+    request.log.info(
+      {
+        request_id: request.id,
+        method: request.method,
+        route: request.routeOptions.url ?? 'desconocida',
+        status: reply.statusCode,
+        ms: Math.round(reply.elapsedTime),
+        ...(request.linkResult === undefined ? {} : { result: request.linkResult }),
+      },
+      'petición',
+    );
+  });
+
+  // ---------- Errores: siempre problem+json, sin datos de la petición ----------
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE' || error.statusCode === 413) {
+      return problem(reply, request, 413, 'payload-too-large', 'Petición demasiado grande', 'El contenido enviado es demasiado grande.');
+    }
+    if (error.code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE' || error.statusCode === 415) {
+      return problem(reply, request, 415, 'unsupported-media-type', 'Tipo de contenido no admitido', 'Envía los datos como JSON.');
+    }
+    if (error.validation !== undefined || error.statusCode === 400) {
+      return problem(reply, request, 400, 'validation-error', 'Petición no válida', 'La petición no tiene el formato esperado.');
+    }
+    request.log.error({ request_id: request.id, code: error.code ?? 'sin-codigo' }, 'error interno');
+    return problem(reply, request, 500, 'internal-error', 'Error interno', 'Algo falló de nuestro lado. Intenta de nuevo.');
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    problem(reply, request, 404, 'not-found', 'No encontrado', 'Esta dirección no existe.'),
+  );
+
+  // ---------- /health (RNF-7) ----------
+  app.get('/health', async (request, reply) => {
+    const decision = healthLimiter.hit(request.ip);
+    if (!decision.allowed) {
+      reply.header('Retry-After', String(decision.resetSeconds));
+      return problem(reply, request, 429, 'rate-limited', 'Demasiadas peticiones', 'Espera un momento.', {
+        retry_after_seconds: decision.resetSeconds,
+      });
+    }
+    // Solo importa la base de datos; una caída de Google no lo degrada (OpenAPI). Sin base: `ok`.
+    if (deps.database != null && !(await deps.database.ping())) {
+      return problem(reply, request, 503, 'service-unavailable', 'Servicio no disponible', 'La base de datos no responde. La app sigue funcionando sin el servidor.');
+    }
+    return { status: 'ok', version: config.version, time: new Date(now()).toISOString() };
+  });
+
+  // ---------- /v1/links/check (RF-24) ----------
+  app.options('/v1/links/check', async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin !== undefined && config.corsAllowedOrigins.includes(origin)) {
+      reply.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      reply.header('Access-Control-Allow-Headers', 'Content-Type');
+      reply.header('Access-Control-Max-Age', '600');
+    }
+    return reply.code(204).send();
+  });
+
+  app.post(
+    '/v1/links/check',
+    {
+      // Antes de leer el cuerpo: también cuentan las peticiones inválidas (§7).
+      onRequest: async (request, reply) => {
+        const decision = linkLimiter.hit(request.ip);
+        rateHeaders(reply, decision);
+        if (!decision.allowed) {
+          request.linkResult = 'rate_limited';
+          reply.header('Retry-After', String(decision.resetSeconds));
+          return problem(reply, request, 429, 'rate-limited', 'Demasiadas peticiones', 'Espera un momento antes de verificar otro enlace.', {
+            retry_after_seconds: decision.resetSeconds,
+          });
+        }
+        return undefined;
+      },
+      schema: {
+        body: {
+          type: 'object',
+          required: ['url'],
+          additionalProperties: false,
+          // El largo se valida aparte para responder 422 (links-check §11), no 400.
+          properties: { url: { type: 'string' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { url } = request.body as { url: string };
+      const outcome = await checkLinkCore(url, { provider, budget, now });
+      request.linkResult = outcome.linkResult;
+      if (outcome.kind === 'result') {
+        return reply.code(200).send({ ...outcome.body, request_id: request.id });
+      }
+      if (outcome.retryAfter !== undefined) reply.header('Retry-After', String(outcome.retryAfter));
+      return problem(reply, request, outcome.status, outcome.code, outcome.title, outcome.detail, outcome.extra);
+    },
+  );
+
+  return app;
+}

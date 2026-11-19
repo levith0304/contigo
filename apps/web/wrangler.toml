@@ -1,0 +1,8 @@
+# Cloudflare Pages, proyecto `contigo` (sitio de pruebas, D-17). Se publica con:
+#   npx wrangler@4.155.0 pages deploy dist --project-name contigo --branch main --commit-dirty=true
+# Las funciones de `functions/` usan módulos de Node (`node:crypto`, `node:net`): requieren
+# `nodejs_compat`. Los secretos (SAFE_BROWSING_API_KEY) NO van aquí: `wrangler pages secret put`.
+name = "contigo"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]

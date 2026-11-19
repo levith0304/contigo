@@ -1,0 +1,13 @@
+{
+  "name": "contigo",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "pnpm --recursive run test",
+    "typecheck": "pnpm --recursive run typecheck",
+    "scan:secrets": "node scripts/check-secrets.ts"
+  }
+}

@@ -1,0 +1,48 @@
+/* Pantalla de salida. Fondo por defecto = camuflado, para que nunca asome la marca. */
+html,
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: #20262b;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.exit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 100dvh;
+  padding: 1rem;
+  user-select: none;
+}
+
+.exit--camouflaged {
+  background: #20262b;
+}
+
+.exit--transparent {
+  background: #f7f5f2;
+  color: #1e2a30;
+}
+
+.exit__image {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+}
+
+.exit__message {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .exit--transparent {
+    background: #11171b;
+    color: #e9eef0;
+  }
+}

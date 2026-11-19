@@ -1,0 +1,2276 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+
+info:
+  title: API de Contigo
+  version: 0.1.0-draft
+  summary: Contrato base (Fase 0) de la API de Contigo. Solo contrato; no hay implementación.
+  description: |
+    # Contigo: contrato base de la API (Fase 0)
+
+    Contigo es una PWA mexicana de apoyo a víctimas de ciberacoso. Fuente de verdad de requisitos:
+    `docs/requerimientos.md` (38 RF + 9 RNF). **Este documento es un contrato propuesto, no está aprobado.**
+
+    ## Principios que gobiernan el contrato
+
+    1. **RNF-7 (prioridad máxima).** Una falla del backend NUNCA debe impedir pedir ayuda. El cliente
+       **no depende de esta API** para RF-01, RF-02, RF-03, RF-04, RF-11, RF-12, RF-34 ni RF-36:
+       ese contenido viaja con la aplicación y/o se cachea con service worker desde un manifiesto
+       versionado estático. Ningún endpoint de esta API es prerrequisito de esas funciones.
+    2. **RF-08 / RF-31 / RNF-1.** El servidor NUNCA recibe incidentes, evidencias, expedientes ni
+       contactos de confianza. No existe ningún endpoint que los acepte y el esquema de respaldo
+       los excluye de forma explícita (`additionalProperties: false`).
+    3. **RF-28 y RF-38** están fuera de alcance: no hay endpoints de pagos ni de estadísticas.
+    4. **RF-17 (notificaciones neutras): [PENDIENTE].** El documento no define qué eventos generan
+       avisos; por eso no hay endpoints de push/suscripción. No se debe inferir un requisito.
+    5. **RF-05..RF-10, RF-13..RF-16, RF-18, RF-23, RF-33, RF-35** son 100 % locales: sin endpoints.
+
+    ## Etiquetas de estado
+    - `x-status: required`: la capacidad la exige el documento de requisitos (la forma exacta del
+      contrato sigue siendo [PROPUESTA]).
+    - `x-status: proposed`: el documento NO lo exige explícitamente; es una propuesta que requiere
+      decisión (ver `x-pending`).
+    - En las descripciones: [CONFIRMADO] = dicho por requerimientos.md; [SUPOSICIÓN] = inferencia;
+      [PROPUESTA] = diseño nuestro sujeto a aprobación; [PENDIENTE] = falta decisión;
+      [NO VERIFICADO] = hecho externo no comprobado.
+
+    ## Convenciones
+    - Versionado por prefijo de ruta: `/v1` (usuarias), `/admin/v1` (administración). `/health` sin versión.
+    - Idioma de `title`/`detail` de errores y de textos mostrables: español de México (`es-MX`).
+      Los identificadores (`code`, campos JSON) están en inglés y son estables.
+    - JSON UTF-8. Fechas en RFC 3339 (UTC). Identificadores de recursos creados por el cliente: UUID v7 [PROPUESTA].
+    - Errores: `application/problem+json` (RFC 9457) en toda respuesta de error. Ver `components/schemas/Problem`.
+    - Todas las comunicaciones solo por HTTPS (RF-30, RNF-1); el servidor responde con HSTS.
+    - Sin identificación de dispositivo ni telemetría de usuario en ninguna petición [PROPUESTA].
+
+    ## Límites de tasa (cabeceras)
+    Toda respuesta de endpoints limitados incluye `RateLimit-Limit`, `RateLimit-Remaining` y
+    `RateLimit-Reset` (segundos hasta reinicio); las `429` añaden `Retry-After`. Los nombres siguen el
+    borrador IETF `draft-ietf-httpapi-ratelimit-headers` [NO VERIFICADO: estado actual del borrador;
+    se usan los nombres sin prefijo `X-`]. Los valores numéricos de cada operación están en
+    `x-rate-limit` y son [PROPUESTA] a calibrar en pruebas de carga.
+
+    ## Autenticación [PROPUESTA] y justificación
+    - **Token de acceso corto** (JWT firmado, 15 min, en `Authorization: Bearer`, guardado solo en
+      memoria del cliente) + **refresco rotatorio en cookie HttpOnly** (`__Secure-contigo_rt`,
+      `Secure`, `SameSite=Strict`, `Path=/v1/auth`) con detección de reutilización (si un refresh
+      token ya usado reaparece se revoca toda la familia).
+    - Por qué: el JavaScript de la PWA nunca puede leer el refresh token (mitiga robo por XSS, que es
+      el riesgo principal al guardar tokens duraderos en `localStorage`); el token de acceso es de
+      vida corta; la sesión sobrevive a recargas porque la cookie permite pedir un token nuevo.
+    - **CSRF** (la cookie se envía sola): los endpoints que se autentican por cookie
+      (`/auth/refresh`, `/auth/logout`, y los de admin equivalentes) exigen (1) `SameSite=Strict`,
+      (2) verificación de `Origin` contra lista blanca, y (3) token CSRF firmado en la cabecera
+      `X-CSRF-Token`, obtenido con `GET /v1/auth/csrf` (patrón *signed double-submit*). Los
+      endpoints con `Authorization: Bearer` no son vulnerables a CSRF.
+    - **[PENDIENTE]** Esto supone que la PWA y la API comparten sitio (p. ej. `app.<dominio>` y
+      `api.<dominio>`), requisito de `SameSite=Strict`. Si fueran sitios distintos hay que cambiar
+      el diseño (ver backend-skeleton.md, "Qué hace falta decidir").
+    - **Administración con autenticación SEPARADA** (RF-37): otro prefijo, otra audiencia de token
+      (`aud=contigo-admin`), otra llave de firma, otra cookie, **TOTP obligatorio** [PROPUESTA], sin
+      autoregistro (las cuentas de administración se aprovisionan fuera de banda). Un token de
+      usuaria nunca autoriza `/admin/v1/*` ni viceversa.
+    - **Login (RF-30):** el mensaje de error es idéntico exista o no el correo (`invalid-credentials`),
+      con tiempos de respuesta equiparados (verificación de hash ficticia) y límite de intentos
+      por correo-huella y por IP que NO distingue cuentas existentes de inexistentes.
+    - Contraseñas con hash (RF-29, RNF-5): algoritmo [PROPUESTA] Argon2id. Política de contraseña
+      [PROPUESTA]: 10..128 caracteres, sin reglas de composición; el documento no define política.
+  license:
+    name: Sin licencia definida
+    identifier: UNLICENSED
+  contact:
+    name: Equipo backend de Contigo
+    email: backend@contigo.example
+
+servers:
+  - url: https://api.contigo.example
+    description: "[PENDIENTE] dominio y hosting sin definir. Solo HTTPS."
+  - url: http://localhost:3000
+    description: Desarrollo local únicamente (la única excepción a HTTPS).
+
+tags:
+  - name: Salud
+    description: Estado del servicio.
+  - name: Enlaces
+    description: Verificador de enlaces (RF-24). Detalle en `links-check.md`.
+  - name: Sesión
+    description: Registro, inicio y cierre de sesión (RF-29, RF-30).
+  - name: Cuenta
+    description: Cuenta de la usuaria, incluida su eliminación (RF-32).
+  - name: Respaldo
+    description: Respaldo y restauración de progreso, monedas y formatos (RF-31, RF-25, RF-27).
+  - name: Contenido
+    description: Contenido versionado y público de solo lectura (RF-20, 21, 02, 11, 12, 26, 36).
+  - name: Admin - Sesión
+    description: Autenticación de administración, separada de la de usuarias (RF-37).
+  - name: Admin - Contenido
+    description: CRUD de borradores y publicación de versiones (RF-37).
+  - name: Admin - Bitácora
+    description: Bitácora de auditoría de solo lectura (RF-37).
+
+security: []
+
+paths:
+  # ───────────────────────────── SALUD ─────────────────────────────
+  /health:
+    get:
+      tags: [Salud]
+      operationId: getHealth
+      summary: Estado del servicio
+      description: |
+        Sonda de vida/lectura para el balanceador y el monitoreo (RNF-7: disponibilidad >= 95 % en el
+        periodo de evaluación; la medición sale de aquí).
+        - No requiere autenticación ni límite de tasa estricto (se limita por IP de forma laxa).
+        - **No** incluye detalles internos (versiones de dependencias, cadenas de conexión).
+        - Una caída del verificador de Google **no** pone el servicio en `degraded`: solo importa la base de datos.
+      x-status: required
+      x-requirements: [RNF-7]
+      x-rate-limit: { scope: ip, limit: 60, window: 60s }
+      responses:
+        "200":
+          description: Servicio operativo.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok, version: "0.1.0", time: "2026-11-06T18:00:00Z" }
+        "503":
+          description: La base de datos no responde. El cliente debe seguir funcionando sin API (RNF-7).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  # ───────────────────────────── ENLACES ─────────────────────────────
+  /v1/links/check:
+    post:
+      tags: [Enlaces]
+      operationId: checkLink
+      summary: Verificar un enlace con Google Safe Browsing
+      description: |
+        RF-24. Recibe un enlace, lo valida/normaliza y lo consulta en Google Safe Browsing **desde el
+        servidor** (la llave vive solo en el backend, RNF-1). Anónimo: no requiere cuenta (RF-24 no la pide; RNF-5).
+        Requiere conexión (RF-36).
+
+        Contrato completo, validación, degradación y privacidad: `links-check.md`.
+
+        **Reglas clave**
+        - Solo `http`/`https` (RF-24). Credenciales embebidas (`user:pass@`) se rechazan.
+        - `200` con `result=no_known_threats` **siempre** lleva `disclaimer` (RF-24: no encontrar amenazas no garantiza seguridad).
+        - Fallo de Google, timeout o cuota agotada **nunca** se convierte en "sin amenazas": se responde con
+          estado de error (`503`/`504`/`502`) y cuerpo `problem+json` con `result: error`. Cliente: cualquier
+          respuesta distinta de `200` o fallo de red = resultado `error`.
+        - La URL completa y la IP en claro **no se registran** (ver efecto sobre RF-19 en `links-check.md`).
+      x-status: required
+      x-requirements: [RF-24, RF-19, RNF-1]
+      x-rate-limit:
+        scope: ip (huella, no IP en claro)
+        limit: 10
+        window: 60s
+        also: "60 por hora por huella de IP; presupuesto global bajo la cuota de Google"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkCheckRequest" }
+            examples:
+              ejemplo:
+                value: { url: "https://ejemplo.mx/promo?id=123" }
+      responses:
+        "200":
+          description: Verificación completada (con o sin amenazas conocidas).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkCheckResult" }
+              examples:
+                sinAmenazas:
+                  summary: Sin amenazas conocidas
+                  value:
+                    result: no_known_threats
+                    label: Sin amenazas conocidas
+                    threats: []
+                    normalized_url: "https://ejemplo.mx/promo?id=123"
+                    disclaimer: >-
+                      No encontrar amenazas conocidas no garantiza que el enlace sea seguro. Desconfía si no
+                      esperabas el mensaje o si te presionan para actuar rápido.
+                    provider: Google Safe Browsing
+                    checked_at: "2026-11-06T18:00:00Z"
+                    request_id: 01JC0000000000000000000000
+                amenaza:
+                  summary: Amenaza detectada
+                  value:
+                    result: threat_detected
+                    label: Amenaza detectada
+                    threats:
+                      - { type: SOCIAL_ENGINEERING, label: "Posible sitio engañoso (suplantación o phishing)" }
+                    normalized_url: "http://sitio-peligroso.example/"
+                    disclaimer: >-
+                      La fiabilidad y exactitud de este servicio no se puede garantizar. No abras el enlace
+                      ni compartas datos.
+                    provider: Google Safe Browsing
+                    checked_at: "2026-11-06T18:00:00Z"
+                    request_id: 01JC0000000000000000001111
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: >-
+            El enlace no es válido (esquema distinto de http/https, credenciales embebidas, demasiado largo,
+            host inválido, dirección IP privada/local). Es un error de entrada, no un resultado de verificación.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://contigo.example/problems/link-invalid
+                title: Enlace no válido
+                status: 422
+                code: link-invalid
+                detail: Solo se pueden verificar enlaces que empiecen con http:// o https://.
+                errors: [{ pointer: /url, detail: Esquema no permitido. }]
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "502":
+          description: Google respondió algo inválido. Resultado equivalente a `error` (NO es "seguro").
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/LinkCheckProblem" }
+        "503":
+          description: Verificador no disponible (Google caído, cuota agotada, llave no configurada). Equivale a `error`.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/LinkCheckProblem" }
+        "504":
+          description: Tiempo de espera agotado hacia Google. Equivale a `error` (NO es "seguro").
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/LinkCheckProblem" }
+
+  # ───────────────────────────── SESIÓN (usuarias) ─────────────────────────────
+  /v1/auth/csrf:
+    get:
+      tags: [Sesión]
+      operationId: getCsrfToken
+      summary: Obtener token CSRF
+      description: |
+        [PROPUESTA] Entrega un token CSRF firmado (y fija la cookie `__Host-contigo_csrf`, HttpOnly) para
+        los endpoints que se autentican con cookie. Solo legible por orígenes de la lista blanca CORS.
+      x-status: proposed
+      x-pending: "Depende de la decisión de topología sitio/dominio y del esquema de sesión."
+      x-requirements: [RF-30, RNF-1]
+      x-rate-limit: { scope: ip, limit: 60, window: 60s }
+      responses:
+        "200":
+          description: Token emitido.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+            Set-Cookie:
+              description: "`__Host-contigo_csrf=...; Secure; HttpOnly; SameSite=Strict; Path=/`"
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrf_token]
+                properties:
+                  csrf_token: { type: string, description: "Valor a enviar en `X-CSRF-Token`." }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/register:
+    post:
+      tags: [Sesión]
+      operationId: registerAccount
+      summary: Crear cuenta opcional
+      description: |
+        RF-29, RNF-5. Solo pide **correo y contraseña** (datos mínimos). Ninguna función de ayuda ni el registro
+        de incidentes requiere cuenta. La contraseña se guarda con hash (nunca en claro).
+
+        **Enumeración de correos [PENDIENTE / decisión]:** RF-30 solo exige no revelar la existencia del
+        correo en el *login*. Sin verificación de correo no es posible un registro que oculte duplicados:
+        se responde `409 email-unavailable` y se mitiga con límite de tasa estricto por IP. Si se adopta
+        verificación de correo, cambiar a `202` uniforme (ver `x-pending`).
+
+        En éxito, inicia sesión directamente (mismo resultado que login) para no obligar a un paso extra.
+      x-status: required
+      x-pending: "Verificación de correo y opción de respuesta uniforme 202: no definidas en RF-29."
+      x-requirements: [RF-29, RNF-5]
+      x-rate-limit: { scope: ip, limit: 5, window: 3600s }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CredentialsRequest" }
+      responses:
+        "201":
+          description: Cuenta creada y sesión iniciada. Mensaje de confirmación en `message` (RF-29).
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SetRefreshCookie" }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegisterResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: El correo no está disponible.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://contigo.example/problems/email-unavailable
+                title: Correo no disponible
+                status: 409
+                code: email-unavailable
+                detail: No pudimos crear la cuenta con ese correo. Prueba con otro o inicia sesión.
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/auth/login:
+    post:
+      tags: [Sesión]
+      operationId: login
+      summary: Iniciar sesión
+      description: |
+        RF-30. **El error de credenciales es único y genérico**: mismo `status`, `code`, `detail` y
+        tiempo aproximado de respuesta tanto si el correo no existe como si la contraseña es incorrecta.
+        Límite de intentos fallidos (RF-30): por huella de correo y por huella de IP; al excederlo,
+        `429` con `Retry-After`, igual para correos existentes e inexistentes.
+        Tras iniciar sesión, el cliente puede restaurar su respaldo (`GET /v1/me/backup`, RF-31).
+      x-status: required
+      x-requirements: [RF-30, RNF-5]
+      x-rate-limit:
+        scope: "huella(correo) y huella(IP)"
+        limit: "5 intentos fallidos / 15 min por correo; 20 por IP / 15 min"
+        window: 900s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CredentialsRequest" }
+      responses:
+        "200":
+          description: Sesión iniciada.
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SetRefreshCookie" }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Credenciales incorrectas (mensaje genérico, no revela si el correo existe).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://contigo.example/problems/invalid-credentials
+                title: Datos incorrectos
+                status: 401
+                code: invalid-credentials
+                detail: El correo o la contraseña no son correctos.
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/auth/refresh:
+    post:
+      tags: [Sesión]
+      operationId: refreshSession
+      summary: Renovar el token de acceso
+      description: |
+        Usa la cookie de refresco (HttpOnly) y rota el refresh token. Exige `X-CSRF-Token` y `Origin` permitido.
+        Si se detecta reutilización de un refresh token ya rotado, se revoca la familia y se responde
+        `401 session-revoked`. Sin cuerpo de petición.
+      x-status: required
+      x-requirements: [RF-30, RNF-1]
+      x-rate-limit: { scope: sesión, limit: 30, window: 3600s }
+      security:
+        - refreshCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Nuevo token de acceso; nueva cookie de refresco.
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SetRefreshCookie" }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/logout:
+    post:
+      tags: [Sesión]
+      operationId: logout
+      summary: Cerrar sesión
+      description: |
+        RF-30. Revoca la familia de refresh tokens y borra la cookie. Idempotente: si no había sesión, responde `204`.
+        No borra datos locales del dispositivo.
+      x-status: required
+      x-requirements: [RF-30]
+      x-rate-limit: { scope: ip, limit: 30, window: 60s }
+      security:
+        - refreshCookie: []
+          csrfToken: []
+        - {}
+      responses:
+        "204":
+          description: Sesión cerrada.
+          headers:
+            Set-Cookie:
+              description: Cookie de refresco expirada (`Max-Age=0`).
+              schema: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/password-reset/request:
+    post:
+      tags: [Sesión]
+      operationId: requestPasswordReset
+      summary: "[PROPUESTA] Solicitar recuperación de contraseña"
+      description: |
+        **El documento NO define recuperación de contraseña: [PENDIENTE].** Se documenta porque, sin ella,
+        olvidar la contraseña implica perder el respaldo (RF-31). Si se aprueba, requiere correo transaccional.
+        Respuesta **siempre `202` uniforme** exista o no el correo (RF-30: no revelar existencia).
+      x-status: proposed
+      x-pending: "Requisito inexistente en RF/RNF. Requiere decidir proveedor de correo transaccional y plantilla neutra."
+      x-requirements: [RF-30, RNF-5]
+      x-rate-limit: { scope: "huella(correo) e IP", limit: 3, window: 3600s }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email: { $ref: "#/components/schemas/Email" }
+      responses:
+        "202":
+          description: Si el correo existe, se envió un enlace. Mensaje uniforme.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string, example: "Si el correo tiene una cuenta, te enviamos instrucciones." }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/password-reset/confirm:
+    post:
+      tags: [Sesión]
+      operationId: confirmPasswordReset
+      summary: "[PROPUESTA] Confirmar recuperación de contraseña"
+      description: |
+        [PENDIENTE] Ver `requestPasswordReset`. Token de un solo uso, caducidad corta (30 min) [PROPUESTA];
+        al confirmar se revocan todas las sesiones de la cuenta.
+      x-status: proposed
+      x-pending: "Requisito inexistente en RF/RNF."
+      x-requirements: [RNF-5]
+      x-rate-limit: { scope: ip, limit: 10, window: 3600s }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              additionalProperties: false
+              properties:
+                token: { type: string, minLength: 20, maxLength: 256 }
+                new_password: { $ref: "#/components/schemas/Password" }
+      responses:
+        "204": { description: Contraseña actualizada; sesiones previas revocadas. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410":
+          description: Token inválido, usado o caducado.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/email-verification/confirm:
+    post:
+      tags: [Sesión]
+      operationId: confirmEmailVerification
+      summary: "[PROPUESTA] Confirmar verificación de correo"
+      description: |
+        [PENDIENTE] RF-29 no pide verificar el correo. Se incluye como opción: serviría para habilitar la
+        recuperación de contraseña y cerrar la enumeración en el registro. Sin verificación, este endpoint no existe.
+      x-status: proposed
+      x-pending: "Decidir si habrá verificación de correo (impacta correo transaccional y flujo de registro)."
+      x-requirements: [RF-29]
+      x-rate-limit: { scope: ip, limit: 10, window: 3600s }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token: { type: string, minLength: 20, maxLength: 256 }
+      responses:
+        "204": { description: Correo verificado. }
+        "410":
+          description: Token inválido, usado o caducado.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── CUENTA ─────────────────────────────
+  /v1/me:
+    get:
+      tags: [Cuenta]
+      operationId: getMe
+      summary: "[PROPUESTA] Datos mínimos de la cuenta"
+      description: Devuelve solo id, correo y fecha de alta (datos mínimos, RF-29 / RNF-5).
+      x-status: proposed
+      x-pending: "Conveniencia del cliente; ningún RF lo exige."
+      x-requirements: [RF-29, RNF-5]
+      x-rate-limit: { scope: usuaria, limit: 60, window: 60s }
+      security:
+        - userBearer: []
+      responses:
+        "200":
+          description: Cuenta.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/me/deletion-challenges:
+    post:
+      tags: [Cuenta]
+      operationId: createDeletionChallenge
+      summary: Primera confirmación para eliminar la cuenta
+      description: |
+        RF-32 exige **doble confirmación**, acción irreversible. [PROPUESTA] cómo se expresa en la API
+        (dos pasos con reto de un solo uso, imposible de saltar con una sola petición):
+
+        1. **Primera confirmación (este endpoint):** la usuaria autenticada reingresa su contraseña
+           (`password`) y declara que entiende (`acknowledge_irreversible: true`). El servidor responde
+           con un reto (`challenge_id`), que caduca en 5 min, la frase exacta a escribir y las advertencias
+           a mostrar. Crear un reto nuevo invalida los anteriores. **No se borra nada todavía.**
+        2. **Segunda confirmación:** `POST /v1/me/deletion-challenges/{challengeId}/confirm` con la frase.
+
+        Se eligió reto de dos pasos y no `DELETE /me` con un indicador, porque una sola petición
+        (por error o script) no debe poder borrar la cuenta.
+      x-status: required
+      x-requirements: [RF-32, RNF-5]
+      x-rate-limit: { scope: usuaria, limit: 5, window: 3600s }
+      security:
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeletionChallengeRequest" }
+      responses:
+        "201":
+          description: Reto creado.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeletionChallenge" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "Contraseña de reautenticación incorrecta (`code: reauthentication-failed`)."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/me/deletion-challenges/{challengeId}/confirm:
+    post:
+      tags: [Cuenta]
+      operationId: confirmAccountDeletion
+      summary: Segunda confirmación y eliminación definitiva de la cuenta
+      description: |
+        RF-32. Si el reto existe, es de esta usuaria, no ha caducado y la frase coincide exactamente,
+        el servidor **elimina de forma irreversible** la cuenta y todos sus datos en el servidor
+        (usuaria, sesiones, progreso, resultados de quiz, libro de monedas, formatos desbloqueados),
+        revoca sesiones y borra la cookie. Los datos **locales** del dispositivo NO se tocan: solo se
+        borran si la usuaria lo decide (RF-32; RF-18 es un flujo local aparte).
+
+        Respuesta `204` = ya no existe nada en el servidor. Es idempotente solo en el sentido de que
+        repetir tras el éxito devuelve `401` (la cuenta ya no existe).
+        Plazo de purga de copias de seguridad de base de datos: [PENDIENTE] (LFPDPPP, RNF-1).
+      x-status: required
+      x-requirements: [RF-32, RNF-5]
+      x-rate-limit: { scope: usuaria, limit: 10, window: 3600s }
+      security:
+        - userBearer: []
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeletionConfirmRequest" }
+      responses:
+        "204":
+          description: Cuenta y datos del servidor eliminados.
+          headers:
+            Set-Cookie:
+              description: Cookie de refresco expirada.
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410":
+          description: "El reto caducó o ya fue usado (`code: challenge-expired`). Hay que reiniciar el flujo."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: La frase de confirmación no coincide.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── RESPALDO ─────────────────────────────
+  /v1/me/backup:
+    get:
+      tags: [Respaldo]
+      operationId: getBackup
+      summary: Restaurar respaldo (progreso, monedas, formatos)
+      description: |
+        RF-31 (recuperar al iniciar sesión en otro dispositivo), RF-27 (datos respaldables con cuenta).
+        Devuelve la instantánea del servidor. **No incluye incidentes, evidencias, expedientes ni contactos** (RF-31, RF-08).
+        Requiere conexión (RF-31). ETag = revisión del respaldo; admite `If-None-Match` → `304`.
+        El saldo es **derivado**: suma del libro de monedas (nunca un número editable).
+      x-status: required
+      x-requirements: [RF-31, RF-27, RF-25, RNF-4]
+      x-rate-limit: { scope: usuaria, limit: 30, window: 60s }
+      security:
+        - userBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Instantánea completa.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupState" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/me/backup/merge:
+    post:
+      tags: [Respaldo]
+      operationId: mergeBackup
+      summary: Respaldar (fusionar) el estado del dispositivo con el del servidor
+      description: |
+        RF-31, RF-25, RF-27, RNF-4. Una sola operación para respaldar y para el primer inicio de sesión en un
+        dispositivo con datos locales previos. El servidor **fusiona** (no reemplaza) y devuelve el estado
+        resultante, que el cliente adopta.
+
+        ## Idempotencia
+        Cada entrada del libro de monedas lleva un `id` (UUID v7) generado en el cliente al crearla. El servidor
+        deduplica por `id`: reenviar la misma entrada es inocuo (reintentos tras corte de red, varios
+        dispositivos). Reenviar todo el estado completo en cada respaldo es válido. No hace falta cabecera `Idempotency-Key`.
+
+        ## Política de fusión [PROPUESTA]
+        La fusión es **monótona y conmutativa** (el orden en que lleguen dispositivos no cambia el resultado):
+        | Dato | Regla |
+        |---|---|
+        | Libro de monedas | **Unión por `id`**, solo se agrega (append-only, RNF-4: cada movimiento queda en el historial). Nunca se edita ni borra una entrada existente; una entrada con mismo `id` y contenido distinto se ignora y se reporta en `conflicts`. |
+        | Progreso de lección | `sections_read` = unión; `read_completed_at` = la más antigua no nula (RF-22: una lección cuenta como leída solo si se vieron todas las secciones; el servidor valida contra el número de secciones de la versión de contenido indicada). |
+        | Resultado de quiz | `best_score` = máximo; `attempts` = máximo; `passed` = OR lógico; `last_attempt_at` = la más reciente. |
+        | Formatos desbloqueados | Unión; cada desbloqueo debe referenciar una entrada de gasto del libro aceptada (`ledger_entry_id`). |
+        | Saldo | Siempre **recalculado** = suma del libro aceptado. El cliente no envía saldo. |
+
+        ## Validación de entradas del libro [PROPUESTA] (RNF-4)
+        - `earn_*` con monto positivo; `spend_unlock` con monto negativo.
+        - Una `spend_unlock` que dejaría el saldo (ordenado por `occurred_at`) por debajo de cero se rechaza (`insufficient_balance`)
+          y su formato desbloqueado asociado también (la usuaria deberá desbloquearlo otra vez).
+        - Reglas de recompensa (tope diario, recompensa completa solo la primera vez, puntaje mínimo): se validan contra
+          `reward_rules` de la `content_version` citada. **[PENDIENTE]** los valores numéricos no están definidos en
+          el documento; hasta definirlos el servidor aplica solo las validaciones estructurales.
+        - **Limitación [SUPOSICIÓN]:** la lectura y el quiz ocurren en el dispositivo (funcionan sin conexión, RF-36), así que el servidor no
+          puede probar que ocurrieron; solo puede verificar coherencia. Esto debe aceptarse explícitamente.
+        - Límites de tamaño [PROPUESTA]: cuerpo <= 1 MiB; <= 5000 entradas de libro.
+        - El esquema rechaza cualquier campo desconocido: no se puede enviar incidentes/evidencias por aquí (`additionalProperties: false`).
+      x-status: required
+      x-requirements: [RF-31, RF-25, RF-27, RNF-4]
+      x-rate-limit: { scope: usuaria, limit: 20, window: 60s }
+      security:
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupMergeRequest" }
+      responses:
+        "200":
+          description: Estado fusionado y reporte de la fusión.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupMergeResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── CONTENIDO PÚBLICO ─────────────────────────────
+  /v1/content/manifest:
+    get:
+      tags: [Contenido]
+      operationId: getContentManifest
+      summary: Manifiesto de la versión de contenido vigente
+      description: |
+        Punto de entrada del contenido (RF-36, RNF-7). Es **el único recurso mutable**: apunta a la versión
+        publicada vigente y lista los recursos versionados (inmutables) con huella SHA-256 y tamaño.
+
+        **Publicación estática [PROPUESTA]:** al publicar una versión, el backend genera archivos estáticos
+        idénticos a estas respuestas (`/content/v{N}/...`) servibles desde CDN/almacenamiento sin servidor
+        de aplicación; el campo `static_base_url` los indica. Así el contenido de ayuda sigue disponible
+        aunque la API caiga (RNF-7). El service worker cachea el manifiesto y los recursos `offline: true`.
+
+        Caché: `ETag` + `If-None-Match` → `304`; `Cache-Control: public, max-age=300, stale-while-revalidate=86400`.
+        Sin autenticación (RF-02, RF-12, RF-20: sin cuenta).
+      x-status: required
+      x-requirements: [RF-36, RF-20, RF-21, RF-02, RF-11, RF-12, RF-26, RNF-7]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Manifiesto vigente.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheMutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentManifest" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404":
+          description: Aún no se ha publicado ninguna versión.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /v1/content/versions/{version}/modules:
+    get:
+      tags: [Contenido]
+      operationId: getContentModules
+      summary: Módulos de la Academia (con índice de lecciones)
+      description: RF-20. Módulos y su orden. Inmutable por versión.
+      x-status: required
+      x-requirements: [RF-20, RF-36]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Módulos.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleList" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/content/versions/{version}/lessons:
+    get:
+      tags: [Contenido]
+      operationId: getContentLessons
+      summary: Todas las lecciones de una versión
+      description: |
+        RF-20, RF-22 (secciones), RF-36 (lecciones básicas offline: `is_basic`). Descarga masiva para precarga
+        del service worker. Para carga perezosa use `/lessons/{lessonId}`.
+      x-status: required
+      x-requirements: [RF-20, RF-22, RF-36]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - name: module_id
+          in: query
+          required: false
+          description: Filtra por módulo.
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+      responses:
+        "200":
+          description: Lecciones.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LessonList" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/content/versions/{version}/lessons/{lessonId}:
+    get:
+      tags: [Contenido]
+      operationId: getContentLesson
+      summary: Una lección
+      description: RF-20. Lección con sus secciones.
+      x-status: required
+      x-requirements: [RF-20, RF-22]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/ResourceId"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Lección.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lesson" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/content/versions/{version}/quiz-questions:
+    get:
+      tags: [Contenido]
+      operationId: getContentQuizQuestions
+      summary: Preguntas de evaluación
+      description: |
+        RF-21. Incluye la opción correcta y la retroalimentación porque **la evaluación se califica en el
+        dispositivo** (funciona sin conexión, RF-36) [SUPOSICIÓN]. Consecuencia aceptada: el puntaje no es
+        infalsificable (ver `mergeBackup`).
+      x-status: required
+      x-requirements: [RF-21, RF-36]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - name: module_id
+          in: query
+          required: false
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+      responses:
+        "200":
+          description: Preguntas.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuizQuestionList" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/content/versions/{version}/directory:
+    get:
+      tags: [Contenido]
+      operationId: getContentDirectory
+      summary: Directorio de líneas de ayuda
+      description: |
+        RF-02. Líneas oficiales con fecha de verificación (RF-02: datos verificados y actualizables).
+        Debe estar también **incluido en la compilación de la PWA** como respaldo inicial (RNF-7); esta
+        ruta solo trae actualizaciones.
+      x-status: required
+      x-requirements: [RF-02, RF-36, RNF-7]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Directorio.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DirectoryList" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/content/versions/{version}/formats:
+    get:
+      tags: [Contenido]
+      operationId: getContentFormats
+      summary: Formatos de denuncia (gratuitos y adicionales)
+      description: |
+        RF-12 (formatos gratuitos, incluido uno neutro sin marca), RF-26 (adicionales, con precio en monedas).
+        **Los formatos solo cambian presentación, no contenido ni estructura** (RF-12, RF-26).
+        El desbloqueo se gestiona en el dispositivo y se respalda con `mergeBackup`; este endpoint sirve
+        **todos** los formatos a cualquiera [SUPOSICIÓN: RF-26 no exige proteger la descarga del formato adicional;
+        el control de acceso es local]. Los gratuitos deben estar también en la compilación de la PWA (RNF-7).
+      x-status: required
+      x-requirements: [RF-12, RF-26, RF-36, RNF-7]
+      x-rate-limit: { scope: ip, limit: 120, window: 60s }
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Formatos.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheImmutable" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FormatList" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ───────────────────────────── ADMIN: SESIÓN ─────────────────────────────
+  /admin/v1/auth/login:
+    post:
+      tags: [Admin - Sesión]
+      operationId: adminLogin
+      summary: Inicio de sesión de administración
+      description: |
+        RF-37 (acceso restringido al equipo autorizado). Autenticación **separada** de la de usuarias:
+        otra audiencia, otra llave, otra cookie, TOTP obligatorio [PROPUESTA]. Error genérico único
+        (`invalid-credentials`) sin revelar qué factor falló. Cuentas provisionadas fuera de banda (sin registro público).
+        Registra el intento en la bitácora (sin contraseña ni código).
+      x-status: required
+      x-pending: "MFA (TOTP) y roles son propuesta; RF-37 solo pide acceso restringido."
+      x-requirements: [RF-37, RNF-1]
+      x-rate-limit: { scope: "huella(correo) e IP", limit: "5 fallidos / 15 min", window: 900s }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminLoginRequest" }
+      responses:
+        "200":
+          description: Sesión de administración iniciada.
+          headers:
+            Set-Cookie:
+              description: "`__Secure-contigo_admin_rt=...; Secure; HttpOnly; SameSite=Strict; Path=/admin/v1/auth`"
+              schema: { type: string }
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSession" }
+        "401":
+          description: Credenciales o código incorrectos (mensaje único).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /admin/v1/auth/refresh:
+    post:
+      tags: [Admin - Sesión]
+      operationId: adminRefresh
+      summary: Renovar token de administración
+      description: Igual que `refreshSession` pero con cookie y audiencia de administración. Sesión absoluta máxima 12 h [PROPUESTA].
+      x-status: required
+      x-requirements: [RF-37]
+      x-rate-limit: { scope: sesión, limit: 30, window: 3600s }
+      security:
+        - adminRefreshCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: Nuevo token.
+          headers:
+            Set-Cookie:
+              description: Cookie de refresco de administración rotada.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSession" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/v1/auth/logout:
+    post:
+      tags: [Admin - Sesión]
+      operationId: adminLogout
+      summary: Cerrar sesión de administración
+      x-status: required
+      x-requirements: [RF-37]
+      x-rate-limit: { scope: ip, limit: 30, window: 60s }
+      security:
+        - adminRefreshCookie: []
+          csrfToken: []
+        - {}
+      responses:
+        "204": { description: Sesión cerrada. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ───────────────────────────── ADMIN: CONTENIDO ─────────────────────────────
+  /admin/v1/content/{type}:
+    get:
+      tags: [Admin - Contenido]
+      operationId: adminListDraftItems
+      summary: Listar elementos del borrador
+      description: |
+        RF-37. Lista elementos del **borrador** (estado de trabajo) de un tipo de contenido. El borrador es
+        independiente de lo publicado: editar nunca afecta a las usuarias hasta publicar.
+      x-status: required
+      x-requirements: [RF-37]
+      x-scopes: [content:read]
+      x-rate-limit: { scope: admin, limit: 120, window: 60s }
+      security:
+        - adminBearer: [content:read]
+      parameters:
+        - $ref: "#/components/parameters/ContentType"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: state
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/DraftState" }
+      responses:
+        "200":
+          description: Página de elementos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftItemPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      tags: [Admin - Contenido]
+      operationId: adminCreateDraftItem
+      summary: Crear elemento en el borrador
+      description: |
+        RF-37. El `id` lo propone quien edita (slug estable) y es único por tipo. Valida el esquema del tipo
+        y las reglas de dominio que no dependen de otros elementos (p. ej. formato neutro sin marca, RF-12).
+        Las reglas globales (al menos un formato gratuito y uno neutro, RF-12) se validan al **publicar**.
+      x-status: required
+      x-requirements: [RF-37, RF-12, RF-26]
+      x-scopes: [content:write]
+      x-rate-limit: { scope: admin, limit: 60, window: 60s }
+      security:
+        - adminBearer: [content:write]
+      parameters:
+        - $ref: "#/components/parameters/ContentType"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DraftItemInput" }
+      responses:
+        "201":
+          description: Creado.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Location:
+              description: URL del elemento creado.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftItem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /admin/v1/content/{type}/{id}:
+    get:
+      tags: [Admin - Contenido]
+      operationId: adminGetDraftItem
+      summary: Obtener un elemento del borrador
+      x-status: required
+      x-requirements: [RF-37]
+      x-scopes: [content:read]
+      x-rate-limit: { scope: admin, limit: 120, window: 60s }
+      security:
+        - adminBearer: [content:read]
+      parameters:
+        - $ref: "#/components/parameters/ContentType"
+        - $ref: "#/components/parameters/ItemId"
+      responses:
+        "200":
+          description: Elemento.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftItem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin - Contenido]
+      operationId: adminReplaceDraftItem
+      summary: Reemplazar un elemento del borrador
+      description: |
+        RF-37. Control de concurrencia optimista: **`If-Match` obligatorio** con el ETag leído (dos editores
+        no pisan cambios). Sin cabecera → `428`; ETag viejo → `412`.
+      x-status: required
+      x-requirements: [RF-37]
+      x-scopes: [content:write]
+      x-rate-limit: { scope: admin, limit: 60, window: 60s }
+      security:
+        - adminBearer: [content:write]
+      parameters:
+        - $ref: "#/components/parameters/ContentType"
+        - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DraftItemInput" }
+      responses:
+        "200":
+          description: Actualizado.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DraftItem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Admin - Contenido]
+      operationId: adminDeleteDraftItem
+      summary: Marcar elemento como eliminado en el borrador
+      description: |
+        RF-37. Es un borrado **lógico en el borrador** (el elemento sale en la siguiente versión publicada;
+        las versiones ya publicadas no cambian). `If-Match` obligatorio.
+        Integridad: no se puede eliminar un módulo con lecciones o preguntas asociadas (`409`).
+      x-status: required
+      x-requirements: [RF-37]
+      x-scopes: [content:write]
+      x-rate-limit: { scope: admin, limit: 60, window: 60s }
+      security:
+        - adminBearer: [content:write]
+      parameters:
+        - $ref: "#/components/parameters/ContentType"
+        - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Marcado como eliminado en el borrador. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+  /admin/v1/content/publish:
+    post:
+      tags: [Admin - Contenido]
+      operationId: adminPublishContent
+      summary: Publicar una nueva versión de contenido
+      description: |
+        RF-37 (salida: contenido actualizado). Valida **todo** el borrador, congela una versión inmutable
+        (`content_version` = anterior + 1), genera los archivos estáticos y el manifiesto, y lo registra en la bitácora.
+        Atómica: o se publica completa o nada.
+
+        Validaciones globales (fallan con `422 content-validation-failed`): lecciones con >= 1 sección (RF-22);
+        cada módulo con preguntas y exactamente una opción correcta por pregunta (RF-21); al menos un formato
+        gratuito y uno neutro sin marca (RF-12); gratuitos con precio 0 y adicionales > 0 (RF-26); directorio con
+        `verified_at` (RF-02); referencias válidas.
+
+        Idempotencia: `Idempotency-Key` obligatorio; repetir la misma clave devuelve la misma versión.
+        `expected_draft_revision` evita publicar un borrador distinto del que se revisó (`409`).
+      x-status: required
+      x-requirements: [RF-37, RF-36, RF-12, RF-21, RF-22]
+      x-scopes: [content:publish]
+      x-rate-limit: { scope: admin, limit: 10, window: 3600s }
+      security:
+        - adminBearer: [content:publish]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublishRequest" }
+      responses:
+        "201":
+          description: Versión publicada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentVersion" }
+        "200":
+          description: "Repetición idempotente: devuelve la versión ya creada con esa `Idempotency-Key`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentVersion" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /admin/v1/content/versions:
+    get:
+      tags: [Admin - Contenido]
+      operationId: adminListContentVersions
+      summary: Historial de versiones publicadas
+      x-status: required
+      x-requirements: [RF-37]
+      x-scopes: [content:read]
+      x-rate-limit: { scope: admin, limit: 60, window: 60s }
+      security:
+        - adminBearer: [content:read]
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Versiones (más reciente primero).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ContentVersion" }
+                  next_cursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/v1/content/versions/{version}/rollback:
+    post:
+      tags: [Admin - Contenido]
+      operationId: adminRollbackContent
+      summary: "[PROPUESTA] Restituir una versión anterior como nueva versión"
+      description: |
+        Crea una versión nueva (N+1) con el contenido de la versión indicada (nunca reescribe historia) y
+        copia ese contenido al borrador. Útil si se publica un error en un teléfono de ayuda (RF-02). No exigido por RF-37.
+      x-status: proposed
+      x-pending: "Decidir si se requiere rollback además de volver a publicar."
+      x-requirements: [RF-37, RF-02]
+      x-scopes: [content:publish]
+      x-rate-limit: { scope: admin, limit: 10, window: 3600s }
+      security:
+        - adminBearer: [content:publish]
+      parameters:
+        - $ref: "#/components/parameters/ContentVersion"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Nueva versión creada desde la anterior.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentVersion" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── ADMIN: BITÁCORA ─────────────────────────────
+  /admin/v1/audit-log:
+    get:
+      tags: [Admin - Bitácora]
+      operationId: adminListAuditLog
+      summary: Consultar la bitácora de auditoría
+      description: |
+        Bitácora de acciones de administración (inicios de sesión, cambios de borrador, publicaciones).
+        **Solo lectura y append-only**: no hay endpoints para modificarla. **No contiene datos de usuarias**
+        ni de incidentes (RF-38 / RF-31): solo actos de administradores. La IP se guarda como huella con sal rotativa,
+        no en claro [PROPUESTA]. Retención: [PENDIENTE].
+        El documento no exige bitácora; es parte de la decisión de trabajo del coordinador para RF-37.
+      x-status: proposed
+      x-pending: "RF-37 no menciona bitácora; propuesta del coordinador alineada con la tabla de bitácora de la BD."
+      x-requirements: [RF-37]
+      x-scopes: [audit:read]
+      x-rate-limit: { scope: admin, limit: 60, window: 60s }
+      security:
+        - adminBearer: [audit:read]
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: actor_admin_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/AuditAction" }
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Página de entradas (más reciente primero).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditLogPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+components:
+  # ───────────────────────────── SEGURIDAD ─────────────────────────────
+  securitySchemes:
+    userBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        [PROPUESTA] Token de acceso de usuaria (15 min, `aud=contigo-user`). Se mantiene solo en memoria del cliente.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-contigo_rt
+      description: |
+        [PROPUESTA] Refresh token opaco rotatorio. HttpOnly, Secure, SameSite=Strict, Path=/v1/auth, Max-Age 30 días;
+        vida absoluta máx. 90 días; detección de reutilización. Siempre combinado con `csrfToken`.
+    adminBearer:
+      type: oauth2
+      description: |
+        [PROPUESTA] Token de acceso de administración (10 min, `aud=contigo-admin`, llave distinta a la de usuarias).
+        Se modela como oauth2 solo para expresar *scopes*; el flujo real es el login propio `/admin/v1/auth/login`
+        (no hay servidor OAuth). Scopes: lectura/escritura de borrador, publicación y bitácora.
+      flows:
+        password:
+          tokenUrl: /admin/v1/auth/login
+          scopes:
+            "content:read": Leer borradores y versiones.
+            "content:write": Crear, editar y eliminar elementos del borrador.
+            "content:publish": Publicar versiones y restituir anteriores.
+            "audit:read": Leer la bitácora.
+    adminRefreshCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-contigo_admin_rt
+      description: "[PROPUESTA] Cookie de refresco de administración (Path=/admin/v1/auth; vida absoluta 12 h)."
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: |
+        [PROPUESTA] Token CSRF firmado de `GET /v1/auth/csrf`. Obligatorio con endpoints autenticados por cookie.
+        Complementa SameSite=Strict y la verificación de `Origin`.
+
+  # ───────────────────────────── PARÁMETROS ─────────────────────────────
+  parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag previo; si coincide se responde `304` sin cuerpo.
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag del elemento leído (concurrencia optimista).
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Cadena única por intento lógico (UUID recomendado). Repetirla devuelve el mismo resultado.
+      schema: { type: string, minLength: 16, maxLength: 128 }
+    ContentVersion:
+      name: version
+      in: path
+      required: true
+      description: Número de versión de contenido (entero creciente, inmutable una vez publicada).
+      schema: { type: integer, minimum: 1 }
+    ResourceId:
+      name: lessonId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+    ContentType:
+      name: type
+      in: path
+      required: true
+      description: Tipo de contenido administrable (exactamente los cuatro de RF-37 más módulos como contenedor de lecciones/preguntas).
+      schema: { $ref: "#/components/schemas/ContentType" }
+    ItemId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Cursor opaco devuelto como `next_cursor`.
+      schema: { type: string, maxLength: 512 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+
+  # ───────────────────────────── CABECERAS ─────────────────────────────
+  headers:
+    RateLimitLimit:
+      description: Peticiones permitidas en la ventana actual.
+      schema: { type: integer }
+    RateLimitRemaining:
+      description: Peticiones restantes en la ventana actual.
+      schema: { type: integer }
+    RateLimitReset:
+      description: Segundos hasta que se reinicia la ventana.
+      schema: { type: integer }
+    RetryAfter:
+      description: Segundos que se debe esperar antes de reintentar.
+      schema: { type: integer, minimum: 0 }
+    ETag:
+      description: Validador fuerte de la representación.
+      schema: { type: string }
+    NoStore:
+      description: "`no-store`: la respuesta no debe cachearse (datos personales o verificaciones puntuales)."
+      schema: { type: string, const: no-store }
+    CacheImmutable:
+      description: "`public, max-age=31536000, immutable`: la versión de contenido no cambia nunca."
+      schema: { type: string, const: "public, max-age=31536000, immutable" }
+    CacheMutable:
+      description: "`public, max-age=300, stale-while-revalidate=86400`."
+      schema: { type: string }
+    SetRefreshCookie:
+      description: |
+        `__Secure-contigo_rt=<opaco>; Secure; HttpOnly; SameSite=Strict; Path=/v1/auth; Max-Age=2592000`
+      schema: { type: string }
+
+  # ───────────────────────────── RESPUESTAS DE ERROR ─────────────────────────────
+  responses:
+    NotModified:
+      description: Sin cambios desde el ETag indicado (`If-None-Match`). Sin cuerpo.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+    BadRequest:
+      description: Petición mal formada (JSON inválido, tipo de dato incorrecto).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: "No autenticada, token vencido o sesión revocada (`code: unauthorized` o `session-revoked`)."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: 'Bearer realm="contigo"' }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: Sin permiso (alcance insuficiente, `Origin` no permitido o CSRF inválido).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: El recurso no existe (o no es de esta usuaria; no se distingue).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: Conflicto con el estado actual (duplicado, referencia viva, borrador distinto del revisado).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    PreconditionFailed:
+      description: "El `If-Match` no coincide: alguien más modificó el elemento. Releer y reintentar."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    PreconditionRequired:
+      description: Falta la cabecera `If-Match`.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    PayloadTooLarge:
+      description: Cuerpo mayor al máximo permitido.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    UnsupportedMediaType:
+      description: "Se exige `Content-Type: application/json`."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unprocessable:
+      description: La petición es sintácticamente válida pero no cumple las reglas (ver `errors`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooManyRequests:
+      description: Límite de tasa excedido. Ver `Retry-After`.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example:
+            type: https://contigo.example/problems/rate-limited
+            title: Demasiadas solicitudes
+            status: 429
+            code: rate-limited
+            detail: Hiciste muchos intentos. Espera un momento y vuelve a intentar.
+            retry_after_seconds: 60
+    InternalError:
+      description: Error interno. El cuerpo nunca incluye trazas ni detalles internos; solo `request_id`.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ServiceUnavailable:
+      description: Servicio no disponible. El cliente debe seguir funcionando con su caché local (RNF-7).
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  # ───────────────────────────── ESQUEMAS ─────────────────────────────
+  schemas:
+    # ---- Errores (RFC 9457) ----
+    Problem:
+      type: object
+      description: |
+        Detalle de problema según RFC 9457 (`application/problem+json`). `type` es un URI estable
+        (los URI son identificadores; [PENDIENTE] dominio donde se documentarán).
+        Nunca contiene datos personales, contraseñas, URL verificadas ni trazas de pila.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI que identifica el tipo de problema.
+          examples: ["https://contigo.example/problems/validation-error"]
+        title:
+          type: string
+          description: Resumen breve y estable, en español.
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Explicación comprensible para la usuaria, en español, sin tecnicismos (RNF-9).
+        instance:
+          type: string
+          format: uri-reference
+          description: Identifica esta ocurrencia (p. ej. `urn:request:<request_id>`).
+        code:
+          type: string
+          description: Código de máquina estable (extensión).
+          enum:
+            - validation-error
+            - link-invalid
+            - link-check-unavailable
+            - invalid-credentials
+            - email-unavailable
+            - unauthorized
+            - session-revoked
+            - forbidden
+            - csrf-failed
+            - not-found
+            - conflict
+            - precondition-failed
+            - precondition-required
+            - rate-limited
+            - payload-too-large
+            - unsupported-media-type
+            - reauthentication-failed
+            - challenge-expired
+            - content-validation-failed
+            - draft-conflict
+            - internal-error
+            - service-unavailable
+        request_id:
+          type: string
+          description: Identificador de la petición (para soporte; no es dato personal).
+        retry_after_seconds:
+          type: integer
+          minimum: 0
+        errors:
+          type: array
+          description: Errores de validación por campo (extensión).
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+                description: JSON Pointer (RFC 6901) al campo.
+              detail: { type: string }
+              code: { type: string }
+      additionalProperties: true
+    LinkCheckProblem:
+      description: "`Problem` extendido para el verificador: indica el resultado `error` (nunca equivale a seguro)."
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [result, disclaimer]
+          properties:
+            result: { type: string, const: error }
+            disclaimer:
+              type: string
+              examples: ["No pudimos verificar este enlace. Eso NO significa que sea seguro: no lo abras si dudas."]
+
+    # ---- Salud ----
+    Health:
+      type: object
+      required: [status, version, time]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        version: { type: string }
+        time: { type: string, format: date-time }
+
+    # ---- Enlaces ----
+    LinkCheckRequest:
+      type: object
+      required: [url]
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: |
+            Enlace a verificar. Solo `http`/`https`; sin credenciales embebidas. Se recorta espacios y se
+            normaliza (ver `links-check.md`). Máximo 2048 caracteres [PROPUESTA].
+          examples: ["https://ejemplo.mx/promo"]
+    LinkCheckResult:
+      type: object
+      required: [result, label, threats, normalized_url, disclaimer, provider, checked_at, request_id]
+      properties:
+        result:
+          type: string
+          enum: [no_known_threats, threat_detected]
+          description: |
+            `no_known_threats` = "sin amenazas conocidas"; `threat_detected` = "amenaza detectada" (RF-24).
+            El tercer resultado de RF-24, `error`, se expresa con respuesta `problem+json` (`LinkCheckProblem`).
+        label:
+          type: string
+          description: Texto de resultado ya redactado en español, para mostrar tal cual.
+        threats:
+          type: array
+          description: Vacío si `no_known_threats`.
+          items:
+            type: object
+            required: [type, label]
+            properties:
+              type:
+                type: string
+                enum: [MALWARE, SOCIAL_ENGINEERING, UNWANTED_SOFTWARE, POTENTIALLY_HARMFUL_APPLICATION]
+                description: Tipos de amenaza de Google Safe Browsing.
+              label: { type: string, description: Descripción en español sencillo. }
+        normalized_url:
+          type: string
+          description: Enlace tal como se verificó tras normalizar.
+        disclaimer:
+          type: string
+          description: |
+            **Obligatorio y siempre presente** (RF-24). Con `no_known_threats` debe decir que no encontrar amenazas
+            no garantiza seguridad. El cliente debe mostrarlo junto al resultado.
+        provider:
+          type: string
+          const: Google Safe Browsing
+          description: Atribución a Google (términos del servicio, ver `links-check.md`).
+        checked_at: { type: string, format: date-time }
+        request_id: { type: string }
+
+    # ---- Sesión ----
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Se normaliza (recorte, minúsculas, NFKC) antes de comparar.
+    Password:
+      type: string
+      format: password
+      minLength: 10
+      maxLength: 128
+      writeOnly: true
+      description: "[PROPUESTA] 10..128 caracteres; el documento no define política. Nunca se registra ni se devuelve."
+    CredentialsRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        password: { $ref: "#/components/schemas/Password" }
+    User:
+      type: object
+      required: [id, email, created_at]
+      description: Datos mínimos (RF-29, RNF-5).
+      properties:
+        id: { type: string, format: uuid }
+        email: { $ref: "#/components/schemas/Email" }
+        created_at: { type: string, format: date-time }
+    Session:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string, description: JWT de acceso (guardar solo en memoria). }
+        token_type: { type: string, const: Bearer }
+        expires_in: { type: integer, description: Segundos de vida (900). }
+        user: { $ref: "#/components/schemas/User" }
+    RegisterResult:
+      allOf:
+        - $ref: "#/components/schemas/Session"
+        - type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+              examples: ["Tu cuenta fue creada. Ya puedes respaldar tu progreso."]
+
+    # ---- Eliminación de cuenta ----
+    DeletionChallengeRequest:
+      type: object
+      required: [password, acknowledge_irreversible]
+      additionalProperties: false
+      properties:
+        password: { $ref: "#/components/schemas/Password" }
+        acknowledge_irreversible:
+          type: boolean
+          const: true
+          description: La usuaria declara que entiende que la acción no se puede deshacer.
+    DeletionChallenge:
+      type: object
+      required: [challenge_id, expires_at, confirmation_phrase, warnings]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time, description: "5 minutos desde la creación [PROPUESTA]." }
+        confirmation_phrase:
+          type: string
+          const: ELIMINAR MI CUENTA
+          description: Frase exacta que la usuaria debe escribir en la segunda confirmación.
+        warnings:
+          type: array
+          description: Textos a mostrar antes de la segunda confirmación.
+          items: { type: string }
+          examples:
+            - - "Se borrarán tu cuenta y tu respaldo (progreso, monedas y formatos desbloqueados) del servidor."
+              - "No se puede deshacer."
+              - "Los datos guardados en este dispositivo no se borran, salvo que tú lo decidas."
+    DeletionConfirmRequest:
+      type: object
+      required: [confirmation_phrase]
+      additionalProperties: false
+      properties:
+        confirmation_phrase: { type: string, maxLength: 64 }
+
+    # ---- Respaldo ----
+    LedgerEntryKind:
+      type: string
+      enum: [earn_lesson_read, earn_quiz, spend_unlock]
+      description: |
+        Las monedas SOLO se acreditan por leer una lección completa y por el resultado de la evaluación final
+        (RF-25, RNF-4); solo se gastan en desbloquear formatos (RF-26). No hay compra de monedas (RF-25).
+    LedgerEntry:
+      type: object
+      description: Movimiento del libro de monedas. Append-only (RNF-4).
+      required: [id, kind, amount, occurred_at, content_version]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID v7 creado en el cliente. Clave de idempotencia de la fusión.
+        kind: { $ref: "#/components/schemas/LedgerEntryKind" }
+        amount:
+          type: integer
+          description: Positivo para `earn_*`, negativo para `spend_unlock`. Nunca cero.
+        occurred_at:
+          type: string
+          format: date-time
+          description: Hora del dispositivo (no confiable; el servidor guarda además `received_at`).
+        content_version:
+          type: integer
+          minimum: 1
+          description: Versión de contenido con la que se calculó la recompensa.
+        module_id: { type: string }
+        lesson_id: { type: string }
+        quiz_score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Porcentaje del quiz (solo `earn_quiz`).
+        full_reward:
+          type: boolean
+          description: "`true` si fue la recompensa completa (primera vez); `false` si fue repetición (RF-25)."
+        format_id: { type: string, description: "Solo `spend_unlock`." }
+    LessonProgress:
+      type: object
+      description: Progreso de lectura (RF-22).
+      required: [lesson_id, sections_read]
+      additionalProperties: false
+      properties:
+        lesson_id: { type: string }
+        content_version: { type: integer, minimum: 1 }
+        sections_read:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        read_completed_at: { type: [string, "null"], format: date-time }
+    QuizResult:
+      type: object
+      description: Resultado agregado por módulo (RF-21).
+      required: [module_id, best_score, attempts, passed]
+      additionalProperties: false
+      properties:
+        module_id: { type: string }
+        best_score: { type: number, minimum: 0, maximum: 100 }
+        attempts: { type: integer, minimum: 1 }
+        passed: { type: boolean }
+        last_attempt_at: { type: string, format: date-time }
+    UnlockedFormat:
+      type: object
+      description: Formato desbloqueado (RF-26, RF-27).
+      required: [format_id, ledger_entry_id, unlocked_at]
+      additionalProperties: false
+      properties:
+        format_id: { type: string }
+        ledger_entry_id:
+          type: string
+          format: uuid
+          description: Entrada `spend_unlock` que lo pagó.
+        unlocked_at: { type: string, format: date-time }
+    BackupSnapshot:
+      type: object
+      description: |
+        Todo lo respaldable (RF-31). **No incluye incidentes, evidencias, expedientes ni contactos**; el esquema
+        es cerrado para que sea imposible enviarlos.
+      required: [ledger, lesson_progress, quiz_results, unlocked_formats]
+      additionalProperties: false
+      properties:
+        ledger:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/LedgerEntry" }
+        lesson_progress:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/LessonProgress" }
+        quiz_results:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/QuizResult" }
+        unlocked_formats:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/UnlockedFormat" }
+    BackupState:
+      type: object
+      required: [revision, balance, snapshot, updated_at]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+          description: Contador monótono del respaldo en servidor (base del ETag). 0 = sin respaldo.
+        balance:
+          type: integer
+          minimum: 0
+          description: Saldo derivado = suma de `ledger`.
+        snapshot: { $ref: "#/components/schemas/BackupSnapshot" }
+        updated_at: { type: [string, "null"], format: date-time }
+    BackupMergeRequest:
+      type: object
+      required: [client_schema_version, snapshot]
+      additionalProperties: false
+      properties:
+        client_schema_version: { type: integer, minimum: 1 }
+        snapshot: { $ref: "#/components/schemas/BackupSnapshot" }
+    BackupMergeResult:
+      type: object
+      required: [state, report]
+      properties:
+        state: { $ref: "#/components/schemas/BackupState" }
+        report:
+          type: object
+          required: [ledger_accepted, ledger_duplicates, ledger_rejected, conflicts]
+          properties:
+            ledger_accepted: { type: integer, minimum: 0 }
+            ledger_duplicates:
+              type: integer
+              minimum: 0
+              description: Entradas ya existentes con mismo `id` y contenido igual (idempotencia).
+            ledger_rejected:
+              type: array
+              items:
+                type: object
+                required: [id, reason]
+                properties:
+                  id: { type: string, format: uuid }
+                  reason:
+                    type: string
+                    enum: [insufficient_balance, invalid_amount_sign, unknown_reference, rule_violation, malformed]
+            conflicts:
+              type: array
+              description: Mismo `id` con contenido distinto (se conserva el del servidor).
+              items: { type: string, format: uuid }
+
+    # ---- Contenido público ----
+    ContentManifest:
+      type: object
+      required: [schema_version, content_version, published_at, static_base_url, resources]
+      properties:
+        schema_version:
+          type: integer
+          description: Versión del formato del manifiesto (permite evolucionar sin romper clientes).
+        content_version: { type: integer, minimum: 1 }
+        published_at: { type: string, format: date-time }
+        static_base_url:
+          type: string
+          format: uri
+          description: "[PROPUESTA] Base de los archivos estáticos inmutables de esta versión (CDN/almacenamiento)."
+        resources:
+          type: array
+          items:
+            type: object
+            required: [key, path, sha256, bytes, offline]
+            properties:
+              key: { type: string, enum: [modules, lessons, quiz-questions, directory, formats] }
+              path: { type: string, description: "Ruta relativa a `static_base_url` y equivalente en `/v1/content/versions/{version}/...`." }
+              sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+              bytes: { type: integer, minimum: 0 }
+              offline:
+                type: boolean
+                description: El service worker debe precargarlo para funcionar sin internet (RF-36).
+        reward_rules:
+          $ref: "#/components/schemas/RewardRules"
+    RewardRules:
+      type: object
+      description: |
+        [PROPUESTA][PENDIENTE] Parámetros de recompensa y aprobación (RF-21, RF-25, RNF-4). El documento exige
+        que existan (puntaje mínimo, más monedas con mejor puntaje, recompensa completa solo la primera vez,
+        tope diario, recompensa menor al repetir) pero **no define los valores**. Cliente y servidor leen los
+        mismos parámetros para no divergir. RF-37 no incluye su edición: hoy irían en la configuración de la versión.
+      additionalProperties: false
+      properties:
+        pass_score_percent: { type: number, minimum: 0, maximum: 100, description: "[PENDIENTE] valor." }
+        lesson_read_coins: { type: integer, minimum: 0, description: "[PENDIENTE] valor." }
+        quiz_coin_tiers:
+          type: array
+          description: "[PENDIENTE] valores: más monedas con mejor puntaje (RF-25)."
+          items:
+            type: object
+            required: [min_score_percent, coins]
+            properties:
+              min_score_percent: { type: number, minimum: 0, maximum: 100 }
+              coins: { type: integer, minimum: 0 }
+        repeat_reward_percent: { type: integer, minimum: 0, maximum: 100, description: "[PENDIENTE] valor." }
+        daily_cap_coins: { type: integer, minimum: 0, description: "[PENDIENTE] valor." }
+    Module:
+      type: object
+      required: [id, title, order]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        summary: { type: string, maxLength: 500 }
+        order: { type: integer, minimum: 0 }
+    LessonSection:
+      type: object
+      required: [id, title, body]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body:
+          type: string
+          maxLength: 8000
+          description: Texto en subconjunto de Markdown (sin HTML crudo; el cliente lo sanea). Español con ejemplos mexicanos (RF-20).
+    Lesson:
+      type: object
+      required: [id, module_id, title, order, estimated_minutes, is_basic, sections]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+        module_id: { type: string }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        order: { type: integer, minimum: 0 }
+        estimated_minutes: { type: integer, minimum: 1, maximum: 30, description: Lecciones cortas (RF-20). }
+        is_basic:
+          type: boolean
+          description: "`true` = lección básica que debe estar disponible sin conexión (RF-36)."
+        sections:
+          type: array
+          minItems: 1
+          description: Una lección cuenta como leída solo si se vieron todas sus secciones (RF-22).
+          items: { $ref: "#/components/schemas/LessonSection" }
+    QuizOption:
+      type: object
+      required: [id, text]
+      additionalProperties: false
+      properties:
+        id: { type: string, maxLength: 16 }
+        text: { type: string, minLength: 1, maxLength: 300 }
+    QuizQuestion:
+      type: object
+      required: [id, module_id, prompt, options, correct_option_id, explanation]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+        module_id: { type: string }
+        prompt: { type: string, minLength: 1, maxLength: 500 }
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items: { $ref: "#/components/schemas/QuizOption" }
+        correct_option_id: { type: string, description: "Debe ser el `id` de exactamente una opción." }
+        explanation: { type: string, maxLength: 1000, description: Retroalimentación (RF-21). }
+    DirectoryChannel:
+      type: object
+      required: [type, uri]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [call, sms, whatsapp, web] }
+        uri:
+          type: string
+          maxLength: 300
+          description: "`tel:`, `sms:`, `https://wa.me/...` o `https://...` (RF-02: llamar o escribir). El 088 se expresa como `tel:088`."
+          pattern: "^(tel:[0-9+]{3,20}|sms:[0-9+]{3,20}|https://.+)$"
+    DirectoryEntry:
+      type: object
+      required: [id, name, channels, verified_at, source_url]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        channels:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/DirectoryChannel" }
+        verified_at:
+          type: string
+          format: date
+          description: Fecha en que el equipo verificó el dato (RF-02).
+        source_url:
+          type: string
+          format: uri
+          description: Fuente oficial que respalda el dato (RF-02).
+        order: { type: integer, minimum: 0 }
+    Format:
+      type: object
+      description: Formato de denuncia. Solo presentación; mismo contenido y estructura en todos (RF-12, RF-26).
+      required: [id, name, is_free, is_neutral, shows_brand, price_coins, order]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 300 }
+        is_free: { type: boolean, description: Gratuito siempre disponible (RF-12). }
+        is_neutral: { type: boolean, description: Formato neutro (RF-12). }
+        shows_brand:
+          type: boolean
+          description: "Debe ser `false` si `is_neutral` (RF-12: el neutro no muestra la marca Contigo)."
+        price_coins:
+          type: integer
+          minimum: 0
+          description: "`0` si `is_free`; `> 0` si adicional (RF-26). Solo monedas; no hay precio en dinero (RF-28 fuera de alcance)."
+        order: { type: integer, minimum: 0 }
+        presentation:
+          type: object
+          description: "[PENDIENTE: diseño] Parámetros de presentación (tipografía, encabezado, etc.). Sin definir; no debe alterar contenido ni estructura."
+          additionalProperties: true
+    ModuleList:
+      type: object
+      required: [content_version, items]
+      properties:
+        content_version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/Module" } }
+    LessonList:
+      type: object
+      required: [content_version, items]
+      properties:
+        content_version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/Lesson" } }
+    QuizQuestionList:
+      type: object
+      required: [content_version, items]
+      properties:
+        content_version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/QuizQuestion" } }
+    DirectoryList:
+      type: object
+      required: [content_version, items]
+      properties:
+        content_version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/DirectoryEntry" } }
+    FormatList:
+      type: object
+      required: [content_version, items]
+      properties:
+        content_version: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/Format" } }
+
+    # ---- Administración ----
+    AdminLoginRequest:
+      type: object
+      required: [email, password, totp_code]
+      additionalProperties: false
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        password: { type: string, format: password, minLength: 1, maxLength: 128, writeOnly: true }
+        totp_code: { type: string, pattern: "^[0-9]{6}$", writeOnly: true }
+    AdminSession:
+      type: object
+      required: [access_token, token_type, expires_in, admin]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: Bearer }
+        expires_in: { type: integer, description: "Segundos (600) [PROPUESTA]." }
+        admin:
+          type: object
+          required: [id, display_name, scopes]
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+            scopes:
+              type: array
+              items: { type: string, enum: ["content:read", "content:write", "content:publish", "audit:read"] }
+    ContentType:
+      type: string
+      enum: [modules, lessons, quiz-questions, directory-entries, formats]
+      description: |
+        RF-37 enumera lecciones, preguntas de evaluación, directorio de ayuda y formatos de denuncia.
+        `modules` se agrega como contenedor necesario de lecciones/preguntas [SUPOSICIÓN].
+        **[PENDIENTE]** guías (RF-03, RF-11) y preguntas frecuentes (RF-34) NO están en RF-37: hoy se
+        entregan con la compilación de la PWA; no hay tipo administrable para ellas.
+    DraftState:
+      type: string
+      enum: [new, modified, unchanged, deleted]
+      description: Diferencia respecto de la última versión publicada.
+    ContentItemData:
+      description: Cuerpo del elemento; debe corresponder al `{type}` de la ruta (el servidor lo valida).
+      oneOf:
+        - $ref: "#/components/schemas/Module"
+        - $ref: "#/components/schemas/Lesson"
+        - $ref: "#/components/schemas/QuizQuestion"
+        - $ref: "#/components/schemas/DirectoryEntry"
+        - $ref: "#/components/schemas/Format"
+    DraftItemInput:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: "#/components/schemas/ContentItemData" }
+    DraftItem:
+      type: object
+      required: [type, id, state, data, updated_at, updated_by]
+      properties:
+        type: { $ref: "#/components/schemas/ContentType" }
+        id: { type: string }
+        state: { $ref: "#/components/schemas/DraftState" }
+        data: { $ref: "#/components/schemas/ContentItemData" }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, format: uuid, description: Administrador que lo cambió por última vez. }
+    DraftItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DraftItem" } }
+        next_cursor: { type: [string, "null"] }
+        draft_revision:
+          type: integer
+          description: Revisión global del borrador (usar en `expected_draft_revision` al publicar).
+    PublishRequest:
+      type: object
+      required: [expected_draft_revision]
+      additionalProperties: false
+      properties:
+        expected_draft_revision: { type: integer, minimum: 0 }
+        notes: { type: string, maxLength: 500, description: Nota de la versión (aparece en la bitácora). }
+    ContentVersion:
+      type: object
+      required: [content_version, published_at, published_by]
+      properties:
+        content_version: { type: integer, minimum: 1 }
+        published_at: { type: string, format: date-time }
+        published_by: { type: string, format: uuid }
+        notes: { type: string }
+        manifest_sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+    AuditAction:
+      type: string
+      enum:
+        - admin_login_success
+        - admin_login_failure
+        - admin_logout
+        - draft_create
+        - draft_update
+        - draft_delete
+        - content_publish
+        - content_rollback
+    AuditLogEntry:
+      type: object
+      required: [id, occurred_at, action, request_id]
+      properties:
+        id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor_admin_id: { type: [string, "null"], format: uuid, description: "Nulo en intentos fallidos sin cuenta identificable." }
+        action: { $ref: "#/components/schemas/AuditAction" }
+        resource_type: { type: string }
+        resource_id: { type: string }
+        content_version: { type: integer }
+        summary: { type: string, maxLength: 300, description: "Sin datos de usuarias. Sin secretos." }
+        ip_hash: { type: string, description: Huella con sal rotativa; nunca IP en claro. }
+        request_id: { type: string }
+    AuditLogPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AuditLogEntry" } }
+        next_cursor: { type: [string, "null"] }
+
+x-contigo-alignment-notes:
+  database:
+    - "libro de monedas: id UUID v7 generado por cliente es PK/clave única por usuaria; columnas kind, amount (signo), occurred_at, received_at, content_version, module_id, lesson_id, quiz_score, full_reward, format_id."
+    - "formatos desbloqueados referencian ledger_entry_id (FK a gasto aceptado)."
+    - "revision del respaldo = contador monótono por usuaria (ETag)."
+    - "contenido: versión publicada inmutable (entero creciente); borrador con revision global y por elemento (ETag)."
+    - "bitácora de administración sin datos de usuarias; IP solo como huella."
+  pending:
+    - "RF-17 notificaciones: sin endpoints hasta definir eventos."
+    - "Recuperación de contraseña y verificación de correo: [PENDIENTE] x-status proposed."
+    - "Valores de reward_rules: [PENDIENTE]."
+    - "Guías (RF-03, RF-11) y FAQ (RF-34): no administrables por RF-37; se distribuyen con la PWA."
