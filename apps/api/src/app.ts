@@ -17,7 +17,10 @@ import Fastify, {
   type FastifyReply,
   type FastifyRequest,
 } from 'fastify';
+import type { Pool } from 'pg';
+import { registerAuthRoutes } from './auth/routes.ts';
 import type { ApiConfig } from './config.ts';
+import { problem } from './http.ts';
 import { checkLinkCore } from './links/core.ts';
 import type { ThreatProvider } from './links/provider.ts';
 import { createDailyBudget, createRateLimiter, type RateDecision } from './links/rate-limit.ts';
@@ -25,7 +28,6 @@ import { createDailyBudget, createRateLimiter, type RateDecision } from './links
 // Textos y nombre del proveedor: en `links/core.ts`, compartidos con la función de Cloudflare.
 export { DISCLAIMERS, THREAT_LABELS } from './links/core.ts';
 
-const PROBLEM_BASE = 'https://contigo.example/problems/';
 const MAX_BODY_BYTES = 4096;
 
 export interface AppDeps {
@@ -33,6 +35,8 @@ export interface AppDeps {
   provider: ThreatProvider;
   /** Base de datos, si hay. `/health` responde 503 si no contesta (OpenAPI). */
   database?: { ping(): Promise<boolean> } | null;
+  /** Cuentas (Fase 6): pool de PostgreSQL y llave de tokens. Sin ellos, `/v1/auth/*` responde 503. */
+  auth?: { pool: Pool; key: Buffer } | null;
   /** Destino de los registros (pruebas). Por defecto, la salida estándar. */
   logStream?: Writable;
   now?: () => number;
@@ -43,30 +47,6 @@ declare module 'fastify' {
     /** Resultado para el registro: nunca el enlace. */
     linkResult?: 'no_known_threats' | 'threat_detected' | 'error' | 'invalid' | 'rate_limited';
   }
-}
-
-function problem(
-  reply: FastifyReply,
-  request: FastifyRequest,
-  status: number,
-  code: string,
-  title: string,
-  detail: string,
-  extra: Record<string, unknown> = {},
-): FastifyReply {
-  return reply
-    .code(status)
-    .type('application/problem+json')
-    .send({
-      type: `${PROBLEM_BASE}${code}`,
-      title,
-      status,
-      detail,
-      code,
-      instance: `urn:request:${request.id}`,
-      request_id: request.id,
-      ...extra,
-    });
 }
 
 function rateHeaders(reply: FastifyReply, decision: RateDecision): void {
@@ -160,6 +140,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.setNotFoundHandler((request, reply) =>
     problem(reply, request, 404, 'not-found', 'No encontrado', 'Esta dirección no existe.'),
   );
+
+  // ---------- Cuentas opcionales (Fase 6: RF-29, RF-30) ----------
+  registerAuthRoutes(app, { config, auth: deps.auth ?? null, now });
 
   // ---------- /health (RNF-7) ----------
   app.get('/health', async (request, reply) => {

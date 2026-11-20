@@ -6,6 +6,7 @@
  */
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
+import { parseAuthKey } from './auth/tokens.ts';
 import { createPool, ping } from './db/pool.ts';
 import { createSafeBrowsingV4, createSimulatedProvider } from './links/provider.ts';
 
@@ -21,13 +22,20 @@ const provider = config.simulator
     });
 
 const pool = config.databaseUrl === null ? null : createPool(config.databaseUrl);
-const app = buildApp({ config, provider, database: pool === null ? null : { ping: () => ping(pool) } });
+const authKey = parseAuthKey(config.authTokenKey ?? undefined);
+const app = buildApp({
+  config,
+  provider,
+  database: pool === null ? null : { ping: () => ping(pool) },
+  auth: pool !== null && authKey !== null ? { pool, key: authKey } : null,
+});
 if (pool !== null) app.addHook('onClose', async () => pool.end());
 
 if (config.simulator) app.log.warn('MODO SIMULADOR: los enlaces NO se consultan en Google.');
 else if (config.safeBrowsingApiKey === null) app.log.warn('Sin SAFE_BROWSING_API_KEY: el verificador responderá 503.');
 if (pool === null) app.log.warn('Sin DATABASE_URL: la API funciona sin base de datos.');
 else if (!(await ping(pool))) app.log.warn('La base de datos no responde: /health dará 503 hasta que vuelva.');
+if (pool === null || authKey === null) app.log.warn('Cuentas desactivadas: falta DATABASE_URL o AUTH_TOKEN_KEY.');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

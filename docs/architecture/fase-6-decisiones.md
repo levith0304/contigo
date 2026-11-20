@@ -1,0 +1,42 @@
+# Fase 6: decisiones cerradas
+
+> **Fuente:** aprobación del responsable del proyecto, 2026-11-19 ("Sí, apruebo" a las propuestas de D-14 y D2, presentadas en la revisión de estado de la Fase 6 del mismo día).
+> **Prioridad:** si un ADR o contrato en estado "Propuesto" contradice este documento, **prevalece este documento**.
+
+## D-14: correo y recuperación (aprobado)
+
+- **No hay verificación de correo** ni recuperación de contraseña en el MVP. No hay correo transaccional ni proveedor de correo.
+- Consecuencia 1: el registro responde `409 email-unavailable` si el correo ya existe. Se acepta que el registro revele si un correo está en uso; se mitiga con el límite de tasa por IP (5 por hora, `openapi.yaml`). El inicio de sesión sí es uniforme (RF-30).
+- Consecuencia 2: **olvidar la contraseña = perder el respaldo** (RF-31). La interfaz de cuenta debe decirlo antes de crearla. El aviso de privacidad lo dirá.
+- Quedan fuera los endpoints `/v1/auth/password-reset/*` y `/v1/auth/email-verification/confirm` (marcados `x-status: proposed`).
+- **Edad mínima (C-17):** no entró en la aprobación. **Pendiente**: el responsable debe decidir si se pide y cómo.
+
+## D2: topología de sitio (aprobado)
+
+- La app y la API son **el mismo sitio** (`app.<dominio>` y `api.<dominio>`, o el mismo origen con proxy). Así las cookies `SameSite=Strict` funcionan.
+- En local, `localhost:4173` (app) y `127.0.0.1:8787` (API) se tratan como mismo sitio por el proxy de `vite preview`, que reenvía `/v1/*` al mismo origen de la app.
+- **Pendiente:** el dominio real depende de D1 (hospedaje, aún sin definir).
+
+## Decisiones técnicas del coordinador (primer corte)
+
+Estas no estaban en el contrato como decisiones cerradas. Se documentan para que el responsable las pueda revisar.
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Hash de contraseñas | **Argon2id** con `node:crypto` (Node ≥24.7), parámetros m=19 MiB, t=2, p=1 **[PROPUESTA: mínimos OWASP]** | Sin dependencia nueva (CLAUDE.md: no instalar dependencias innecesarias). Calibrar en el hospedaje real |
+| Token de acceso | JWT HS256, 15 min, `aud=contigo-user`, llave `AUTH_TOKEN_KEY` (≥32 caracteres) solo por variable de entorno | Contrato `openapi.yaml`. Sin llave, la cuenta responde 503 y la ayuda sigue funcionando (RNF-7) |
+| Refresh token | Opaco de 256 bits en cookie `__Secure-contigo_rt`; en la base solo su SHA-256; rotación en cada uso; reutilizar uno viejo revoca la familia | Contrato y `backend-skeleton.md` §sesiones |
+| CSRF | Cookie `__Host-contigo_csrf` HttpOnly + token firmado (HMAC con la llave) en `X-CSRF-Token` para refresh y logout; `Origin` contra la lista blanca | Contrato, patrón *signed double-submit* |
+| Vigencia de la sesión | 30 días sin uso; 90 días absolutos desde el inicio de la familia | Cookie `Max-Age=2592000` del contrato; el tope absoluto es propuesta |
+| Límite de intentos de login | 5 **fallos** por correo y 20 por IP en 15 min (como el contrato). **Primer corte:** contadores en memoria del proceso; **pendiente** llevarlos a `login_throttle` (base de datos) antes del cierre, para que sobrevivan a un reinicio | Desviación temporal documentada |
+
+## Alcance de este corte
+
+- **Dentro:** registro, inicio de sesión, renovar sesión, cerrar sesión, token CSRF, `GET /v1/me` (datos mínimos).
+- **Fuera de este corte, pendiente en la fase:** respaldo y fusión (`/v1/me/backup`, RF-31), eliminación de cuenta en dos pasos (RF-32), interfaz de cuenta en la app, límite de intentos en base de datos, y la validación en servidor de las monedas (S5-1, S5-2).
+- Al cierre de la fase: `docs/estado-fase-6.md`, `docs/security/revision-fase-6.md` y la comprobación del aviso de privacidad (AC-6.7).
+
+## Forma de trabajo
+
+- Sin agentes. Git local; commits solo cuando el responsable lo pida.
+- Ningún cambio se publica al sitio de pruebas sin aprobación.

@@ -26,6 +26,8 @@ export interface ApiConfig {
   readonly simulator: boolean;
   /** PostgreSQL. `null`: la API funciona sin base (el verificador no la necesita). Lleva contraseña: no se registra. */
   readonly databaseUrl: string | null;
+  /** Llave de tokens de cuenta (`AUTH_TOKEN_KEY`, ≥32 caracteres). `null`: las rutas de cuenta responden 503. */
+  readonly authTokenKey: string | null;
 }
 
 const GOOGLE_V4_ENDPOINT = 'https://safebrowsing.googleapis.com/v4/threatMatches:find';
@@ -56,5 +58,6 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>, ar
     trustProxy: env.TRUST_PROXY === 'true' ? 1 : env.TRUST_PROXY === 'loopback' ? 'loopback' : false,
     simulator: argv.includes('--simulator') || env.SAFE_BROWSING_SIMULATOR === 'true',
     databaseUrl: env.DATABASE_URL === undefined || env.DATABASE_URL.trim() === '' ? null : env.DATABASE_URL.trim(),
+    authTokenKey: env.AUTH_TOKEN_KEY === undefined || env.AUTH_TOKEN_KEY.trim() === '' ? null : env.AUTH_TOKEN_KEY.trim(),
   };
 }

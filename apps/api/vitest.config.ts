@@ -8,5 +8,6 @@ try {
 }
 
 export default defineConfig({
-  test: { environment: 'node', include: ['src/**/*.test.ts'], testTimeout: 30_000 },
+  // En serie: las pruebas de PostgreSQL recrean el esquema de la misma base de pruebas.
+  test: { environment: 'node', include: ['src/**/*.test.ts'], testTimeout: 30_000, fileParallelism: false },
 });
