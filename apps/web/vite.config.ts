@@ -141,7 +141,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/s(\/|$)/],
+        // Sin la app de respaldo: la pantalla de salida (`/s/`), el panel (`/admin`, lo sirve la API por
+        // el reenvío de Cloudflare) y la API (`/v1/`). Si no, el SW contesta esas direcciones con la app.
+        navigateFallbackDenylist: [/^\/s(\/|$)/, /^\/admin(\/|$)/, /^\/v1\//],
         cleanupOutdatedCaches: true,
         // Workbox dentro de sw.js: sin `importScripts(texto)`, que Trusted Types bloquea en el
         // worker. Sin esto el SW queda "activo" pero sin precaché ni rutas (verificado en Edge).
