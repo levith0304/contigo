@@ -160,7 +160,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
   // ---------- Token CSRF (signed double-submit) ----------
   app.get('/v1/auth/csrf', async (request, reply) => {
     if (auth === null) return unavailable(request, reply);
-    const decision = csrfByIp.hit(request.ip);
+    const decision = csrfByIp.hit(request.clientIp);
     if (!decision.allowed) return tooMany(request, reply, decision.retryAfter);
     const cookieValue = newCsrfCookieValue();
     reply.header('Set-Cookie', `${CSRF_COOKIE}=${cookieValue}; Path=/; HttpOnly; Secure; SameSite=Strict`);
@@ -185,7 +185,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
     },
     async (request, reply) => {
       if (auth === null) return unavailable(request, reply);
-      const decision = registerByIp.hit(request.ip);
+      const decision = registerByIp.hit(request.clientIp);
       if (!decision.allowed) return tooMany(request, reply, decision.retryAfter);
 
       const body = request.body as { email: string; password: string };
@@ -239,7 +239,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
 
       // Los dos límites cuentan los FALLOS, exista o no el correo (así no revelan cuentas).
       const emailKey = limitKey('email', email);
-      const ipKey = limitKey('ip', request.ip);
+      const ipKey = limitKey('ip', request.clientIp);
       const wait = Math.max(loginByEmail.blockedFor(emailKey), loginByIp.blockedFor(ipKey));
       if (wait > 0) return tooMany(request, reply, wait);
 
@@ -260,7 +260,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
   // ---------- Renovar sesión (rotación con detección de reutilización) ----------
   app.post('/v1/auth/refresh', async (request, reply) => {
     if (auth === null) return unavailable(request, reply);
-    const decision = refreshByIp.hit(request.ip);
+    const decision = refreshByIp.hit(request.clientIp);
     if (!decision.allowed) return tooMany(request, reply, decision.retryAfter);
     if (!originAllowed(request, config) || !csrfOk(request, auth.key)) {
       return problem(reply, request, 403, 'forbidden', 'Prohibido', 'La petición no pasó la comprobación de origen o de CSRF.');
@@ -291,7 +291,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
   // ---------- Cerrar sesión (RF-30; idempotente) ----------
   app.post('/v1/auth/logout', async (request, reply) => {
     if (auth === null) return unavailable(request, reply);
-    const decision = logoutByIp.hit(request.ip);
+    const decision = logoutByIp.hit(request.clientIp);
     if (!decision.allowed) return tooMany(request, reply, decision.retryAfter);
     reply.header('Set-Cookie', refreshCookie('', 0));
     const presented = readCookie(request.headers.cookie, REFRESH_COOKIE);
@@ -306,7 +306,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
   // ---------- Datos mínimos de la cuenta (con token de acceso) ----------
   app.get('/v1/me', async (request, reply) => {
     if (auth === null) return unavailable(request, reply);
-    const decision = meByIp.hit(request.ip);
+    const decision = meByIp.hit(request.clientIp);
     if (!decision.allowed) return tooMany(request, reply, decision.retryAfter);
     const header = request.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';

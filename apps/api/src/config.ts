@@ -21,7 +21,13 @@ export interface ApiConfig {
    * `1` (`TRUST_PROXY=true`): confía SOLO en el último salto, el proxy propio. Antes `true` hacía
    * confiar en toda la cadena, y el cliente podía inventar la IP de la izquierda (revisión S4-1).
    */
-  readonly trustProxy: false | 'loopback' | 1;
+  readonly trustProxy: false | 'loopback' | number;
+  /**
+   * Secreto compartido con el reenvío de Cloudflare (`PROXY_SECRET`, ≥32 caracteres). Con él, toda
+   * petición salvo `/health` debe traerlo en `X-Contigo-Proxy`: nadie puede llamar a la API saltándose
+   * el reenvío (y falsear su IP). `null`: sin esta comprobación (local).
+   */
+  readonly proxySecret: string | null;
   /** Proveedor simulado en lugar de Google (desarrollo, D-12). */
   readonly simulator: boolean;
   /** PostgreSQL. `null`: la API funciona sin base (el verificador no la necesita). Lleva contraseña: no se registra. */
@@ -45,6 +51,24 @@ function positiveInt(value: string | undefined, fallback: number, name: string):
   return parsed;
 }
 
+/**
+ * `true` = 1 salto (un proxy propio). Un número N = N saltos propios (producción: el reenvío de
+ * Cloudflare y el balanceador del host = 2). `loopback` = solo desde la propia computadora.
+ */
+function parseTrustProxy(value: string | undefined): false | 'loopback' | number {
+  if (value === 'true') return 1;
+  if (value === 'loopback') return 'loopback';
+  // Falla hacia lo seguro: cualquier otra cosa (o un número fuera de 1..5) es "no confiar".
+  const hops = Number(value);
+  return /^[1-5]$/.test(value ?? '') && Number.isInteger(hops) ? hops : false;
+}
+
+function parseProxySecret(value: string | undefined): string | null {
+  if (value === undefined || value.trim() === '') return null;
+  if (value.trim().length < 32) throw new Error('Configuración inválida: PROXY_SECRET debe tener al menos 32 caracteres');
+  return value.trim();
+}
+
 export function readConfig(env: Readonly<Record<string, string | undefined>>, argv: readonly string[] = []): ApiConfig {
   const key = env.SAFE_BROWSING_API_KEY?.trim();
   return {
@@ -61,7 +85,8 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>, ar
       .split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin !== ''),
-    trustProxy: env.TRUST_PROXY === 'true' ? 1 : env.TRUST_PROXY === 'loopback' ? 'loopback' : false,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    proxySecret: parseProxySecret(env.PROXY_SECRET),
     simulator: argv.includes('--simulator') || env.SAFE_BROWSING_SIMULATOR === 'true',
     databaseUrl: env.DATABASE_URL === undefined || env.DATABASE_URL.trim() === '' ? null : env.DATABASE_URL.trim(),
     authTokenKey: env.AUTH_TOKEN_KEY === undefined || env.AUTH_TOKEN_KEY.trim() === '' ? null : env.AUTH_TOKEN_KEY.trim(),

@@ -173,8 +173,9 @@ export async function publish(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    // Una publicación a la vez: el número de versión y lo publicado no se cruzan.
-    await client.query('LOCK TABLE content_releases IN SHARE ROW EXCLUSIVE MODE');
+    // Una publicación a la vez: el número de versión y lo publicado no se cruzan. Candado de
+    // aplicación (no de tabla): el rol de la API en producción no es dueño de las tablas.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('contigo-content-publish'))");
     const problems = await publishProblems(client);
     if (problems.length > 0) throw new PublishBlocked(problems);
 

@@ -1,0 +1,114 @@
+# Despliegue a producción: cuentas, respaldo, panel y contenido
+
+> **Decisiones del responsable (2026-11-19):** la API de Node se hospeda en un servicio de Node y Cloudflare Pages le reenvía las rutas; la base es **Supabase** (PostgreSQL administrado).
+> **Quién hace qué:** los pasos marcados **(responsable)** requieren crear cuentas, aceptar condiciones o manejar contraseñas; el resto lo puede correr el coordinador con esos accesos ya puestos en su lugar.
+
+## Cómo queda
+
+```
+Teléfono ──► https://contigo-3up.pages.dev (Cloudflare Pages)
+               ├─ la app (archivos estáticos, sin cambios)
+               ├─ /v1/links/check  → función de Cloudflare (como hoy)
+               └─ /v1/auth/*, /v1/me/*, /v1/content/*, /admin*  → reenvío ─► API de Node (host) ─► Supabase
+```
+
+- Mismo origen para la app y la API: las cookies `SameSite=Strict` funcionan sin dominio propio (D2).
+- La API **rechaza** lo que no llegue por el reenvío (`PROXY_SECRET`), salvo `/health`.
+- Los límites de tasa cuentan por la IP real (la manda el reenvío), no por la de Cloudflare.
+- Si la API o la base fallan, la ayuda sigue funcionando: la app dice "no disponible" (RNF-7).
+
+Probado en local (2026-11-19) con `wrangler pages dev` y la API con base de pruebas: llamada directa 403, `/health` 200, cookie CSRF, panel, crear cuenta, recuperar la sesión al recargar y guardar el progreso, todo a través del reenvío.
+
+## Estado (2026-11-19)
+
+- Proyecto de Supabase **"contigo"** (East US, Ohio, `us-east-2`), plan gratuito, creado por el responsable. El proyecto viejo "levith" no se pudo reactivar (más de un año pausado).
+- **Enforce SSL** activado. La CA de Supabase está en `apps/api/certs/supabase-prod-ca-2021.crt` (pública; verificada contra el certificado del pooler).
+- Conexión probada desde la API con TLS verificado (PostgreSQL 17.12).
+- Migraciones `0001` a `0003` aplicadas; contenido base sembrado (2 líneas, 5 temas, 6 formatos, 6 guías).
+- **Endurecimiento aplicado** (`db/supabase-endurecer.sql`): Supabase había dado a `anon` y `authenticated` todos los permisos sobre las tablas; se quitaron y se activó RLS en las 23 tablas. Correrlo de nuevo después de cada migración.
+- Pendiente: rol `contigo_api`, host de la API, secretos y despliegue de Cloudflare.
+
+## 1. Supabase **(responsable)**
+
+1. Crea el proyecto. Región sugerida: la de EE. UU. más cercana a México. Guarda la contraseña de la base en tu gestor de contraseñas.
+2. En *Project Settings → Database*:
+   - Copia la cadena de conexión del **Session pooler** (puerto 5432; funciona por IPv4, que es lo que tienen la mayoría de los hosts).
+   - Descarga el **certificado SSL** (CA). Va en `DATABASE_CA_CERT`.
+3. Crea en `apps/api/.env.production` (no se sube al repositorio: `.gitignore` ya lo excluye) con:
+   ```
+   DATABASE_URL=<cadena del pooler con el usuario postgres>
+   DATABASE_CA_CERT=<contenido del certificado; los saltos de línea pueden ir como \n>
+   ```
+   El coordinador la usará para migrar y sembrar sin mostrar su contenido.
+
+## 2. Base de datos (coordinador, con el archivo anterior)
+
+```powershell
+cd apps/api
+node --env-file=.env.production src/db/migrate-cli.ts
+node --env-file=.env.production --import ./scripts/register-web-import.mjs src/admin/seed-cli.ts
+```
+
+Después, **(responsable)** en el editor SQL de Supabase: abre `apps/api/db/roles-produccion.sql`, cambia la contraseña de ejemplo por una larga y aleatoria y córrelo. Crea `contigo_api`, el rol con el que se conecta la API (sin permisos para cambiar tablas, S6-5). **No probado todavía:** en local el usuario de pruebas no puede crear roles.
+
+## 3. Llaves (coordinador)
+
+```powershell
+cd apps/api
+corepack pnpm run content:keys
+```
+
+Además se necesitan `AUTH_TOKEN_KEY` y `PROXY_SECRET` (32 caracteres aleatorios o más cada una). Ninguna se escribe en el repositorio.
+
+## 4. Host de la API **(responsable crea la cuenta)**
+
+Imagen: `Dockerfile.api` en la raíz (Node 24, sin código de la app ni secretos). **No construida en local:** esta computadora no tiene Docker.
+
+Variables del servicio (todas como secretos del host):
+
+| Variable | Valor |
+|---|---|
+| `DATABASE_URL` | Cadena del Session pooler con el usuario **`contigo_api`** |
+| `DATABASE_CA_CERT_FILE` | `apps/api/certs/supabase-prod-ca-2021.crt` (va en la imagen) |
+| `AUTH_TOKEN_KEY` | Llave de la cuenta |
+| `ADMIN_KEY` | Llave del panel |
+| `CONTENT_SIGNING_KEY` | Llave privada de firma |
+| `PROXY_SECRET` | La misma que en Cloudflare |
+| `CORS_ALLOWED_ORIGINS` | `https://contigo-3up.pages.dev` |
+| `ADMIN_ORIGINS` | `https://contigo-3up.pages.dev` |
+| `HOST` / `PORT` | `0.0.0.0` / el que pida el host |
+
+Comprobación de salud del host: `GET /health`.
+
+## 5. Cloudflare Pages (coordinador)
+
+```powershell
+cd apps/web
+npx wrangler@4.155.0 pages secret put API_ORIGIN --project-name contigo      # https://<la-api-en-el-host>
+npx wrangler@4.155.0 pages secret put PROXY_SECRET --project-name contigo
+$env:VITE_CONTENT_PUBLIC_KEYS = "<llave pública de content:keys>"
+corepack pnpm run build
+npx wrangler@4.155.0 pages deploy dist --project-name contigo --branch main --commit-dirty=true
+```
+
+## 6. Primera persona administradora (responsable recibe las credenciales)
+
+```powershell
+cd apps/api
+node --env-file=.env.production src/admin/create-admin-cli.ts -- correo@ejemplo.org owner
+```
+
+Necesita `ADMIN_KEY` en `.env.production`. Muestra una sola vez la contraseña y el secreto TOTP.
+
+## 7. Comprobaciones después de desplegar
+
+- `https://<host>/health` → 200; `https://<host>/v1/content/latest` sin pasar por Cloudflare → 403.
+- En el sitio: crear cuenta, recargar (sigue la sesión), guardar progreso, restaurar, eliminar cuenta.
+- `https://contigo-3up.pages.dev/admin`: entrar con TOTP, editar una línea, publicar; abrir la app dos veces y ver el cambio.
+- Escaneo de llaves antes de cada despliegue: `node scripts/check-secrets.ts`.
+
+## Riesgos que quedan
+
+- El panel queda en la misma dirección pública que la app (protegido por contraseña + TOTP). Mejora: restringir `/admin` con Cloudflare Access (S7-4).
+- La llave de firma vive en la API (S7-3).
+- Plan gratuito del host: puede "dormir" la API; la primera petición tras un rato tarda más. La ayuda no se ve afectada.

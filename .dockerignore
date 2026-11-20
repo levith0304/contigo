@@ -1,0 +1,16 @@
+# Nada de secretos, dependencias locales, builds ni pruebas en la imagen.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/.wrangler
+.git
+.claude
+imagenes
+*.pdf
+apps/web/src
+apps/web/public
+apps/web/e2e

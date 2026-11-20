@@ -283,7 +283,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps | null
       const body = request.body as { email: string; password: string; totp: string };
       const email = body.email.normalize('NFKC').trim().toLowerCase();
       const emailKey = keyedHash(deps.keys.throttle, `admin|${email}`);
-      const ipKey = keyedHash(deps.keys.throttle, `ip|${request.ip}`);
+      const ipKey = keyedHash(deps.keys.throttle, `ip|${request.clientIp}`);
       const wait = Math.max(await throttleWait(deps.pool, 'admin_email', emailKey), await throttleWait(deps.pool, 'ip', ipKey));
       if (wait > 0) {
         reply.header('Retry-After', String(wait));

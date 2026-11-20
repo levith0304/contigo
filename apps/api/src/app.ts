@@ -8,7 +8,7 @@
  * - Las respuestas de error no repiten el enlace.
  * Seguridad: cabeceras restrictivas, CORS con lista blanca y sin credenciales, cuerpo ≤ 4 KiB.
  */
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Writable } from 'node:stream';
 import Fastify, {
   LogController,
@@ -53,8 +53,16 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Resultado para el registro: nunca el enlace. */
     linkResult?: 'no_known_threats' | 'threat_detected' | 'error' | 'invalid' | 'rate_limited';
+    /**
+     * IP de la persona para los límites de tasa. Detrás del reenvío de Cloudflare (con PROXY_SECRET
+     * válido) es la que manda el reenvío en `X-Contigo-Client-Ip`; si no, `request.ip`. Nunca se registra.
+     */
+    clientIp: string;
   }
 }
+
+/** Forma razonable de una IP (v4 o v6), para no aceptar texto arbitrario como clave. */
+const IP_SHAPE = /^[0-9a-fA-F:.]{2,45}$/;
 
 function rateHeaders(reply: FastifyReply, decision: RateDecision): void {
   reply.header('RateLimit-Limit', String(decision.limit));
@@ -87,8 +95,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     // Sin los registros automáticos de Fastify (forma de Fastify 5.x; la opción suelta está obsoleta).
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: MAX_BODY_BYTES,
-    // `1`: solo el proxy inmediato (salto 0, el que abrió la conexión). Nunca la cadena entera (S4-1).
-    trustProxy: config.trustProxy === 1 ? (_address: string, hop: number) => hop < 1 : config.trustProxy,
+    // N: solo los N proxies propios más cercanos (salto 0 = el que abrió la conexión). Nunca la cadena
+    // entera (S4-1): lo que el cliente escriba a la izquierda no cuenta.
+    trustProxy:
+      typeof config.trustProxy === 'number'
+        ? ((hops: number) => (_address: string, hop: number) => hop < hops)(config.trustProxy)
+        : config.trustProxy,
     // Id propio: no se acepta el de la petición.
     requestIdHeader: false,
     genReqId: () => randomUUID(),
@@ -112,6 +124,26 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       reply.header('Access-Control-Allow-Origin', origin);
       reply.header('Vary', 'Origin');
     }
+  });
+
+  // ---------- Solo a través del reenvío propio (producción) ----------
+  // Con PROXY_SECRET, quien llame directo a la API (saltándose Cloudflare) recibe 403. `/health` queda
+  // abierto para el monitor y el host. Comparación en tiempo constante.
+  const proxySecret = config.proxySecret === null ? null : Buffer.from(config.proxySecret);
+  app.decorateRequest('clientIp', '');
+  app.addHook('onRequest', async (request, reply) => {
+    request.clientIp = request.ip;
+    if (proxySecret === null) return undefined;
+    const given = request.headers['x-contigo-proxy'];
+    const value = Buffer.from(typeof given === 'string' ? given : '');
+    const fromProxy = value.length === proxySecret.length && timingSafeEqual(value, proxySecret);
+    if (fromProxy) {
+      const forwarded = request.headers['x-contigo-client-ip'];
+      if (typeof forwarded === 'string' && IP_SHAPE.test(forwarded)) request.clientIp = forwarded;
+      return undefined;
+    }
+    if (request.url.split('?')[0] === '/health') return undefined;
+    return problem(reply, request, 403, 'forbidden', 'Prohibido', 'Esta dirección no está disponible.');
   });
 
   // Un registro mínimo por petición (links-check §8.2).
@@ -158,7 +190,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // ---------- /health (RNF-7) ----------
   app.get('/health', async (request, reply) => {
-    const decision = healthLimiter.hit(request.ip);
+    const decision = healthLimiter.hit(request.clientIp);
     if (!decision.allowed) {
       reply.header('Retry-After', String(decision.resetSeconds));
       return problem(reply, request, 429, 'rate-limited', 'Demasiadas peticiones', 'Espera un momento.', {
@@ -188,7 +220,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     {
       // Antes de leer el cuerpo: también cuentan las peticiones inválidas (§7).
       onRequest: async (request, reply) => {
-        const decision = linkLimiter.hit(request.ip);
+        const decision = linkLimiter.hit(request.clientIp);
         rateHeaders(reply, decision);
         if (!decision.allowed) {
           request.linkResult = 'rate_limited';

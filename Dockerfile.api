@@ -1,0 +1,34 @@
+# API de Contigo para producción (cuentas, respaldo, panel y contenido publicado).
+# Node 24 y el pnpm del repositorio. No incluye el código de la app web ni secretos: todo llega por
+# variables de entorno del host (ver docs/operacion/despliegue-produccion.md).
+#
+#   docker build -f Dockerfile.api -t contigo-api .
+#
+# Antes de arrancar una versión nueva, aplicar migraciones con el usuario DUEÑO de la base:
+#   node apps/api/src/db/migrate-cli.ts
+
+FROM node:24-slim AS deps
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+RUN pnpm install --filter @contigo/api --prod --frozen-lockfile
+
+FROM node:24-slim
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=8787
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY package.json ./
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/api/src ./apps/api/src
+COPY apps/api/db ./apps/api/db
+COPY apps/api/admin-ui ./apps/api/admin-ui
+# CA pública de Supabase: DATABASE_CA_CERT_FILE=apps/api/certs/supabase-prod-ca-2021.crt
+COPY apps/api/certs ./apps/api/certs
+USER node
+EXPOSE 8787
+CMD ["node", "apps/api/src/server.ts"]

@@ -1,0 +1,41 @@
+# Render Blueprint: API de Contigo (cuentas, respaldo, panel y contenido publicado).
+# Guía: docs/operacion/despliegue-produccion.md
+#
+# - Corre `Dockerfile.api` (Node 24). Render pone `PORT` solo.
+# - Región Ohio: la misma zona que la base de Supabase (us-east-2).
+# - Los valores con `sync: false` son SECRETOS: Render los pide al crear el servicio y los escribe la
+#   persona responsable en su panel. Nunca van en este archivo.
+# - Las migraciones NO corren aquí (el plan gratuito no tiene paso previo): se aplican con el usuario
+#   dueño desde la computadora del equipo, y después `db/supabase-endurecer.sql`.
+services:
+  - type: web
+    name: contigo-api
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: main
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_CA_CERT_FILE
+        value: apps/api/certs/supabase-prod-ca-2021.crt
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://contigo-3up.pages.dev
+      - key: ADMIN_ORIGINS
+        value: https://contigo-3up.pages.dev
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_TOKEN_KEY
+        sync: false
+      - key: ADMIN_KEY
+        sync: false
+      - key: CONTENT_SIGNING_KEY
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
