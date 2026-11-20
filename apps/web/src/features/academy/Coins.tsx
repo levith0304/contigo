@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { REWARDS } from '../../core/coins';
 import type { CoinEntry } from '../../core/storage';
-import { ACADEMY_MODULES } from '../../content/academy';
+import { currentContent, formatText } from '../../services/content';
 import { FREE_FORMAT_OPTIONS, PAID_FORMATS, paidFormat, type PaidFormat } from '../../content/formats';
 import { coins, useCoins, type UnlockResult } from '../../services/coins';
 import { navigator } from '../../services/navigation';
@@ -21,7 +21,7 @@ function showDay(day: string): string {
 }
 
 function lessonTitle(key: string): string {
-  for (const module of ACADEMY_MODULES) {
+  for (const module of currentContent().modules) {
     const lesson = module.lessons.find((item) => item.key === key);
     if (lesson !== undefined) return lesson.title;
   }
@@ -29,7 +29,7 @@ function lessonTitle(key: string): string {
 }
 
 function moduleTitle(key: string): string {
-  return ACADEMY_MODULES.find((module) => module.key === key)?.title ?? 'Tema';
+  return currentContent().modules.find((module) => module.key === key)?.title ?? 'Tema';
 }
 
 export function describeEntry(entry: CoinEntry): string {
@@ -43,7 +43,7 @@ export function describeEntry(entry: CoinEntry): string {
     case 'earn_quiz_repeat':
       return `Evaluación repasada: ${moduleTitle(entry.refKey)}`;
     case 'spend_format':
-      return `Formato desbloqueado: ${paidFormat(entry.refKey)?.label ?? 'Formato'}`;
+      return `Formato desbloqueado: ${formatText(entry.refKey, paidFormat(entry.refKey) ?? { label: 'Formato', detail: '' }).label}`;
   }
 }
 
@@ -119,7 +119,7 @@ export function CoinsScreen() {
       <h2 className="section-title">Formatos de denuncia</h2>
       <p className="small">Todos dicen exactamente lo mismo. Solo cambia cómo se ven.</p>
       <ul className="list">
-        {FREE_FORMAT_OPTIONS.map((format) => (
+        {FREE_FORMAT_OPTIONS.map((option) => ({ ...option, ...formatText(option.style, option) })).map((format) => (
           <li className="list__item" key={format.style}>
             <span className="list__link">
               <span className="list__text">
@@ -132,7 +132,7 @@ export function CoinsScreen() {
         ))}
       </ul>
       <ul className="list">
-        {PAID_FORMATS.map((format) => {
+        {PAID_FORMATS.map((option) => ({ ...option, ...formatText(option.key, option) })).map((format) => {
           const owned = data.unlocked.has(format.key);
           const missing = Math.max(0, format.price - data.balance);
           return (

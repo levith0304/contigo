@@ -28,6 +28,12 @@ export interface ApiConfig {
   readonly databaseUrl: string | null;
   /** Llave de tokens de cuenta (`AUTH_TOKEN_KEY`, ≥32 caracteres). `null`: las rutas de cuenta responden 503. */
   readonly authTokenKey: string | null;
+  /** Llave del panel (`ADMIN_KEY`, ≥32 caracteres). `null`: el panel responde 503. */
+  readonly adminKey: string | null;
+  /** Llave privada de firma del contenido (`CONTENT_SIGNING_KEY`, PKCS#8 en Base64). `null`: no se publica. */
+  readonly contentSigningKey: string | null;
+  /** Orígenes desde los que se usa el panel. */
+  readonly adminOrigins: readonly string[];
 }
 
 const GOOGLE_V4_ENDPOINT = 'https://safebrowsing.googleapis.com/v4/threatMatches:find';
@@ -59,5 +65,12 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>, ar
     simulator: argv.includes('--simulator') || env.SAFE_BROWSING_SIMULATOR === 'true',
     databaseUrl: env.DATABASE_URL === undefined || env.DATABASE_URL.trim() === '' ? null : env.DATABASE_URL.trim(),
     authTokenKey: env.AUTH_TOKEN_KEY === undefined || env.AUTH_TOKEN_KEY.trim() === '' ? null : env.AUTH_TOKEN_KEY.trim(),
+    adminKey: env.ADMIN_KEY === undefined || env.ADMIN_KEY.trim() === '' ? null : env.ADMIN_KEY.trim(),
+    contentSigningKey:
+      env.CONTENT_SIGNING_KEY === undefined || env.CONTENT_SIGNING_KEY.trim() === '' ? null : env.CONTENT_SIGNING_KEY.trim(),
+    adminOrigins: (env.ADMIN_ORIGINS ?? 'http://127.0.0.1:8787,http://localhost:8787')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin !== ''),
   };
 }

@@ -94,6 +94,21 @@ const apiProxy = {
       proxy.on('proxyReq', (request) => request.removeHeader('cookie'));
     },
   },
+  // Cuentas (Fase 6): aquí SÍ viajan la cookie de sesión y las cabeceras `Origin` y `X-CSRF-Token`.
+  // Mismo origen para la app (D2): la cookie `SameSite=Strict` sigue siendo de la app.
+  '^/v1/(auth|me)(/|$)': {
+    target: API_TARGET,
+    changeOrigin: false,
+    xfwd: true,
+  },
+  // Contenido publicado desde el panel (Fase 7, RF-37). Público y sin cookies.
+  '^/v1/content/': {
+    target: API_TARGET,
+    changeOrigin: false,
+    configure(proxy: { on(event: 'proxyReq', listener: (request: { removeHeader(name: string): void }) => void): void }) {
+      proxy.on('proxyReq', (request) => request.removeHeader('cookie'));
+    },
+  },
 };
 
 export default defineConfig({

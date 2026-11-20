@@ -4,8 +4,8 @@
  * de verificación o "sin verificar" (D-18). "Escribir" solo si hay un canal con fuente: hoy
  * ninguno, así que no se dibuja.
  */
-import { BASELINE_CONTENT } from '../../content/baseline';
 import { telHref } from '../../content/phone';
+import { useContent } from '../../services/content';
 import type { HelpDirectoryEntry } from '../../core/storage';
 import { EmergencyCall } from '../../ui/EmergencyCall';
 import { Screen } from '../../ui/Screen';
@@ -34,7 +34,8 @@ function LineCard({ entry }: { readonly entry: HelpDirectoryEntry }) {
 }
 
 export function Directory() {
-  const lines = [...BASELINE_CONTENT.helpDirectory].sort((a, b) => a.position - b.position);
+  // Contenido vigente: el publicado desde el panel (RF-37) o el del build.
+  const lines = [...useContent().helpDirectory].sort((a, b) => a.position - b.position);
   return (
     <Screen heading="Líneas de ayuda" documentTitle="Teléfonos">
       <p className="lead">Toca para llamar. La llamada no necesita internet.</p>

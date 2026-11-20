@@ -61,6 +61,15 @@ function iconSizes(page: Page, icons: Array<{ src: string }>): Promise<string[]>
 
 async function expectValidManifest(page: Page, file: string, name: string): Promise<void> {
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/m/${file}`);
+  // CDP (`Page.getAppManifest`) solo existe en Chromium (Edge y Chrome). En Firefox y WebKit se
+  // comprueban el enlace y el tamaño real de los íconos, que sirven en cualquier navegador.
+  if (page.context().browser()?.browserType().name() !== 'chromium') {
+    const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute('href');
+    const json = (await (await page.request.get(manifestUrl ?? '')).json()) as { name: string; icons: Array<{ src: string; sizes: string }> };
+    expect(json.name).toBe(name);
+    expect(await iconSizes(page, json.icons)).toEqual(json.icons.map((icon) => icon.sizes));
+    return;
+  }
   const report = await chromiumManifest(page);
   expect(report.url).toMatch(new RegExp(`/m/${file.replace('.', '\\.')}$`));
   expect(report.errors).toEqual([]);

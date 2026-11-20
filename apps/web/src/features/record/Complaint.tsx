@@ -13,6 +13,7 @@ import type { Block, ComplaintFormat, ComplaintTarget, ReportIncident } from '..
 import type { Incident } from '../../core/records';
 import { FREE_FORMAT_OPTIONS, PAID_FORMATS } from '../../content/formats';
 import { useCoins } from '../../services/coins';
+import { formatText } from '../../services/content';
 import { navigator } from '../../services/navigation';
 import { toPdfJpeg } from '../../services/pdf-images';
 import { createBlobUrl, releaseObjectUrl, vault } from '../../services/records';
@@ -81,7 +82,14 @@ export function Complaint() {
   const [target, setTarget] = useState<ComplaintTarget>('authority');
   const [format, setFormat] = useState<ComplaintFormat>('formal');
   const wallet = useCoins();
-  const formats = [...FREE_FORMAT_OPTIONS, ...PAID_FORMATS.filter((option) => wallet.unlocked.has(option.key))];
+  // Nombres y descripciones del contenido vigente (editables en el panel, RF-37); la presentación es del código.
+  const formats = [
+    ...FREE_FORMAT_OPTIONS.map((option) => ({ ...option, ...formatText(option.style, option) })),
+    ...PAID_FORMATS.filter((option) => wallet.unlocked.has(option.key)).map((option) => ({
+      ...option,
+      ...formatText(option.key, option),
+    })),
+  ];
   const [includeImages, setIncludeImages] = useState(true);
   const [person, setPerson] = useState({ name: '', phone: '', email: '' });
   const [previewData, setPreviewData] = useState<ReportIncident[] | null>(null);

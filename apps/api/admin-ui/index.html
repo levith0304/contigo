@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Panel de contenido</title>
+    <link rel="stylesheet" href="/admin/app.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Panel de contenido</h1>
+      <p id="who" class="muted"></p>
+      <button id="logout" type="button" hidden>Cerrar sesión</button>
+    </header>
+
+    <main>
+      <p id="status" role="status" class="status"></p>
+
+      <section id="login" hidden>
+        <h2>Iniciar sesión</h2>
+        <form id="login-form">
+          <label>Correo <input name="email" type="email" autocomplete="username" required /></label>
+          <label>Contraseña <input name="password" type="password" autocomplete="current-password" required /></label>
+          <label>Código de la app autenticadora
+            <input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+          </label>
+          <button type="submit">Entrar</button>
+        </form>
+      </section>
+
+      <section id="panel" hidden>
+        <nav class="tabs" aria-label="Secciones">
+          <button type="button" data-tab="help">Directorio</button>
+          <button type="button" data-tab="modules">Lecciones y preguntas</button>
+          <button type="button" data-tab="formats">Formatos</button>
+          <button type="button" data-tab="publish">Publicar</button>
+          <button type="button" data-tab="audit" data-role="owner">Bitácora</button>
+        </nav>
+
+        <section data-view="help">
+          <h2>Directorio de ayuda</h2>
+          <p class="muted">Una línea "sin verificar" no lleva fuente ni fecha. Si la verificas, pon las dos.</p>
+          <table id="help-table"></table>
+          <form id="help-form">
+            <h3>Agregar o editar una línea</h3>
+            <label>Clave (opaca, p. ej. l3) <input name="key" pattern="[a-z0-9][a-z0-9_-]{0,63}" required /></label>
+            <label>Nombre <input name="name" required maxlength="200" /></label>
+            <label>Descripción <input name="description" maxlength="500" /></label>
+            <label>Teléfono <input name="phone" maxlength="40" /></label>
+            <label>SMS <input name="sms_number" maxlength="40" /></label>
+            <label>WhatsApp <input name="whatsapp_number" maxlength="40" /></label>
+            <label>Web (https://…) <input name="web_url" maxlength="500" /></label>
+            <label>Horario <input name="availability" maxlength="100" /></label>
+            <label>Fuente de la verificación <input name="source" maxlength="300" /></label>
+            <label>Fecha de verificación <input name="last_verified_at" type="date" /></label>
+            <label>Posición <input name="position" type="number" min="0" value="0" required /></label>
+            <label>Estado
+              <select name="status"><option value="draft">Borrador</option><option value="published">Publicar</option><option value="archived">Archivada</option></select>
+            </label>
+            <button type="submit">Guardar línea</button>
+          </form>
+        </section>
+
+        <section data-view="modules" hidden>
+          <h2>Lecciones y preguntas</h2>
+          <p class="muted">
+            Cada tema se edita completo. Puedes cambiar textos, secciones, preguntas y opciones. Agregar temas o lecciones
+            nuevas no aparece en la app hasta que la app tenga esas pantallas.
+          </p>
+          <label>Tema <select id="module-select"></select></label>
+          <label>Contenido del tema (JSON)
+            <textarea id="module-json" rows="24" spellcheck="false"></textarea>
+          </label>
+          <button id="module-save" type="button">Guardar tema</button>
+        </section>
+
+        <section data-view="formats" hidden>
+          <h2>Formatos de denuncia</h2>
+          <p class="muted">Solo nombre y descripción. El precio y si es gratuito no se cambian aquí.</p>
+          <div id="formats-list"></div>
+        </section>
+
+        <section data-view="publish" hidden>
+          <h2>Publicar</h2>
+          <p class="muted">Publicar envía a los teléfonos lo que está en estado "Publicar". Cada versión queda guardada y no se puede cambiar.</p>
+          <ul id="problems"></ul>
+          <label>Nota de esta versión <input id="publish-notes" maxlength="500" /></label>
+          <button id="publish" type="button" data-role="publisher">Publicar versión nueva</button>
+          <h3>Versiones</h3>
+          <table id="versions"></table>
+        </section>
+
+        <section data-view="audit" hidden>
+          <h2>Bitácora</h2>
+          <table id="audit-table"></table>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="/admin/app.js"></script>
+  </body>
+</html>

@@ -53,6 +53,8 @@ export type RouteId =
   | '/d5'
   | '/d6'
   | '/c1'
+  | '/c2'
+  | '/h1'
   | '/i1';
 
 export interface RouteInfo {
@@ -130,6 +132,10 @@ export const ROUTES: Readonly<Record<RouteId, RouteInfo>> = {
   '/d6': { title: 'Mis datos', parent: '/d1', protected: true },
   /** Ajustes: modo de la app e instalación (RF-15, D-05). Sin PIN. */
   '/c1': { title: 'Ajustes', parent: '/', protected: false },
+  /** Cuenta opcional (RF-29 a RF-32, Fase 6): respaldo y eliminar cuenta. Sin PIN: no guarda incidentes. */
+  '/c2': { title: 'Cuenta', parent: '/c1', protected: false },
+  /** Preguntas frecuentes (RF-34, Fase 7). Sin PIN, sin conexión. */
+  '/h1': { title: 'Ayuda', parent: '/c1', protected: false },
   '/i1': { title: 'Privacidad', parent: '/', protected: false },
 };
 

@@ -6,6 +6,8 @@
  */
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
+import { parseAdminKey } from './admin/keys.ts';
+import { parseSigningKey } from './admin/signing.ts';
 import { parseAuthKey } from './auth/tokens.ts';
 import { createPool, ping } from './db/pool.ts';
 import { createSafeBrowsingV4, createSimulatedProvider } from './links/provider.ts';
@@ -23,11 +25,15 @@ const provider = config.simulator
 
 const pool = config.databaseUrl === null ? null : createPool(config.databaseUrl);
 const authKey = parseAuthKey(config.authTokenKey ?? undefined);
+const adminKeys = parseAdminKey(config.adminKey ?? undefined);
+const signingKey = parseSigningKey(config.contentSigningKey ?? undefined);
 const app = buildApp({
   config,
   provider,
   database: pool === null ? null : { ping: () => ping(pool) },
   auth: pool !== null && authKey !== null ? { pool, key: authKey } : null,
+  admin: pool !== null && adminKeys !== null ? { pool, keys: adminKeys, signingKey, origins: config.adminOrigins } : null,
+  contentPool: pool,
 });
 if (pool !== null) app.addHook('onClose', async () => pool.end());
 
@@ -36,6 +42,8 @@ else if (config.safeBrowsingApiKey === null) app.log.warn('Sin SAFE_BROWSING_API
 if (pool === null) app.log.warn('Sin DATABASE_URL: la API funciona sin base de datos.');
 else if (!(await ping(pool))) app.log.warn('La base de datos no responde: /health dará 503 hasta que vuelva.');
 if (pool === null || authKey === null) app.log.warn('Cuentas desactivadas: falta DATABASE_URL o AUTH_TOKEN_KEY.');
+if (pool === null || adminKeys === null) app.log.warn('Panel desactivado: falta DATABASE_URL o ADMIN_KEY.');
+else if (signingKey === null) app.log.warn('Sin CONTENT_SIGNING_KEY: el panel funciona pero no puede publicar.');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

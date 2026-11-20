@@ -32,7 +32,7 @@ test.describe('Aviso de privacidad (RF-19, AC-2.10)', () => {
     await open(page, '/');
     await context.setOffline(true);
     await page.getByRole('link', { name: 'Privacidad' }).click();
-    for (const heading of ['Qué se guarda', 'Dónde se guarda', 'Cómo se protege', 'Lo que la protección no cubre', 'Funciones que todavía no existen']) {
+    for (const heading of ['Qué se guarda', 'Dónde se guarda', 'Cómo se protege', 'Lo que la protección no cubre', 'Cuenta opcional']) {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     }
     await expect(page.getByText('Borrador. Falta la revisión jurídica.')).toBeVisible();

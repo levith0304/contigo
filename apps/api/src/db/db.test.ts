@@ -30,10 +30,11 @@ describe.skipIf(!enabled)('PostgreSQL real (contigo_test)', () => {
   });
 
   describe('migraciones', () => {
-    it('aplica 0001 en una base vacía y queda registrada con su suma', async () => {
-      expect(await migrate(pool)).toEqual(['0001_initial']);
-      const { rows } = await pool.query('SELECT id, checksum FROM schema_migrations');
-      expect(rows).toEqual([{ id: '0001_initial', checksum: loadMigrations()[0]?.checksum }]);
+    it('aplica todas las migraciones en una base vacía y quedan registradas con su suma', async () => {
+      const all = loadMigrations();
+      expect(await migrate(pool)).toEqual(all.map((m) => m.id));
+      const { rows } = await pool.query('SELECT id, checksum FROM schema_migrations ORDER BY id');
+      expect(rows).toEqual(all.map((m) => ({ id: m.id, checksum: m.checksum })));
     });
 
     it('correrla otra vez no aplica nada', async () => {
@@ -79,7 +80,7 @@ describe.skipIf(!enabled)('PostgreSQL real (contigo_test)', () => {
       );
       const userId = rows[0]!.id;
       await pool.query(
-        "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at) VALUES (gen_random_uuid(), $1, 'earn_lesson_first', 10, 'm1-l1', now())",
+        "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at, occurred_on) VALUES (gen_random_uuid(), $1, 'earn_lesson_first', 10, 'm1-l1', now(), current_date)",
         [userId],
       );
       await expect(pool.query('UPDATE coin_ledger SET amount = 999 WHERE user_id = $1', [userId])).rejects.toMatchObject({ code: '23001' });
@@ -87,7 +88,7 @@ describe.skipIf(!enabled)('PostgreSQL real (contigo_test)', () => {
       // Un segundo "primer premio" de la misma lección se rechaza.
       await expect(
         pool.query(
-          "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at) VALUES (gen_random_uuid(), $1, 'earn_lesson_first', 10, 'm1-l1', now())",
+          "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at, occurred_on) VALUES (gen_random_uuid(), $1, 'earn_lesson_first', 10, 'm1-l1', now(), current_date)",
           [userId],
         ),
       ).rejects.toMatchObject({ code: '23505' });
@@ -100,7 +101,7 @@ describe.skipIf(!enabled)('PostgreSQL real (contigo_test)', () => {
       const userId = rows[0]!.id;
       await pool.query("INSERT INTO lesson_progress (user_id, lesson_key, sections_read) VALUES ($1, 'm1-l1', '{s1}')", [userId]);
       await pool.query(
-        "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at) VALUES (gen_random_uuid(), $1, 'earn_quiz_first', 5, 'm1', now())",
+        "INSERT INTO coin_ledger (entry_id, user_id, kind, amount, ref_key, occurred_at, occurred_on) VALUES (gen_random_uuid(), $1, 'earn_quiz_first', 5, 'm1', now(), current_date)",
         [userId],
       );
 

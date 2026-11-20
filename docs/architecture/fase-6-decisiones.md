@@ -9,7 +9,12 @@
 - Consecuencia 1: el registro responde `409 email-unavailable` si el correo ya existe. Se acepta que el registro revele si un correo está en uso; se mitiga con el límite de tasa por IP (5 por hora, `openapi.yaml`). El inicio de sesión sí es uniforme (RF-30).
 - Consecuencia 2: **olvidar la contraseña = perder el respaldo** (RF-31). La interfaz de cuenta debe decirlo antes de crearla. El aviso de privacidad lo dirá.
 - Quedan fuera los endpoints `/v1/auth/password-reset/*` y `/v1/auth/email-verification/confirm` (marcados `x-status: proposed`).
-- **Edad mínima (C-17):** no entró en la aprobación. **Pendiente**: el responsable debe decidir si se pide y cómo.
+- **Edad mínima (C-17):** decidido por el responsable el 2026-11-19: **no se pide edad** en el registro (RF-29 solo pide correo y contraseña). La revisión legal de esta elección queda pendiente (C-24).
+
+## Decisiones del responsable del 2026-11-19 (hospedaje y administración)
+
+- **Hospedaje (D1):** Cloudflare para la API, con Postgres administrado en región cercana a México. Pendiente: elegir el proveedor de Postgres y la región concreta antes de desplegar cuentas.
+- **Administración (D-15, Fase 7):** cuentas de administración creadas por script fuera de banda, con contraseña Argon2id y TOTP obligatorio, como en el contrato.
 
 ## D2: topología de sitio (aprobado)
 
@@ -35,6 +40,16 @@ Estas no estaban en el contrato como decisiones cerradas. Se documentan para que
 - **Dentro:** registro, inicio de sesión, renovar sesión, cerrar sesión, token CSRF, `GET /v1/me` (datos mínimos).
 - **Fuera de este corte, pendiente en la fase:** respaldo y fusión (`/v1/me/backup`, RF-31), eliminación de cuenta en dos pasos (RF-32), interfaz de cuenta en la app, límite de intentos en base de datos, y la validación en servidor de las monedas (S5-1, S5-2).
 - Al cierre de la fase: `docs/estado-fase-6.md`, `docs/security/revision-fase-6.md` y la comprobación del aviso de privacidad (AC-6.7).
+
+## Segundo corte: respaldo y eliminación (2026-11-19)
+
+- **Modelo del respaldo:** el de la app (`core/storage/types.ts`: `CoinEntry`, `AcademyProgress`, `QuizResult`, `UnlockedFormat`) y el de la migración 0001. El contrato `openapi.yaml` (BackupSnapshot, LedgerEntry) quedó con nombres anteriores (`earn_lesson_read`, `spend_unlock`); **pendiente actualizar el contrato** a `backup/backup.ts`. Las reglas y la fusión sí son las del contrato.
+- **Reglas de monedas en el servidor:** lección 10 / repaso 2; quiz 4 por acierto (16 o 20) / repaso 2; formatos de pago 50 (`f1`, `f2`, `f3`). Un gasto que dejaría el saldo en negativo se rechaza (`insufficient_balance`), y los gastos se procesan después de los ingresos del mismo día.
+- **Dos dispositivos, misma primera vez:** el segundo cobro pasa a repetición (`converted` en el reporte). Cierra el pendiente de `fase-5-decisiones.md`.
+- **Eliminar cuenta:** primer paso con contraseña (reto de 5 min, un solo reto vigente); segundo paso con la frase `ELIMINAR MI CUENTA`. El borrado en cascada quita todo lo de la usuaria y deja solo la lápida con su id.
+- **Migración 0002:** `coin_ledger.occurred_on` (fecha del día, `AAAA-MM-DD`), `backup_revisions` (ETag) y `deletion_challenges`. Asume que el libro aún está vacío (no hay producción).
+- **Límites de la fusión:** cuerpo ≤ 1 MiB; ≤ 5000 asientos; ≤ 1000 lecciones; ≤ 200 módulos y desbloqueos.
+- **Pendientes que no se cierran aquí:** el tope diario de repeticiones (10 al día) no se valida en el servidor; el servidor no puede comprobar que una lección se leyó (ocurre en el dispositivo, `openapi.yaml` lo marca como suposición); la cadena de huellas del cliente no se recalcula en el servidor; los límites de tasa de estas rutas están en memoria.
 
 ## Forma de trabajo
 

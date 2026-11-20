@@ -26,6 +26,8 @@ html {
 
 body {
   margin: 0;
+  /* `vh` antes de `dvh`: navegadores anteriores (Safari < 15.4, Firefox < 101) ignoran `dvh`. */
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
@@ -56,6 +58,7 @@ body {
   #root {
     position: relative;
     max-width: 480px;
+    min-height: 100vh;
     min-height: 100dvh;
     margin: 0 auto;
     background: var(--bg);
@@ -1108,12 +1111,43 @@ details > p {
   }
 }
 
+/*
+ * Respuesta al toque (Emil Kowalski, "press feedback"): el botón se hunde a 0.97 al presionarlo,
+ * con ease-out fuerte y menos de 160 ms. Solo con movimiento permitido; sin movimiento queda el
+ * cambio de color de siempre. Los botones desactivados no responden.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .btn,
   .help-btn,
-  .icon-btn {
-    transition: filter 120ms ease, background-color 120ms ease;
+  .icon-btn,
+  .key {
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      filter var(--dur-press) var(--ease-out),
+      background-color var(--dur-press) var(--ease-out);
   }
+
+  .btn:not(:disabled):active,
+  .help-btn:not(:disabled):active,
+  .key:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
+  .list__link,
+  .pinned__link {
+    transition: background-color var(--dur-press) var(--ease-out);
+  }
+}
+
+/* Botones en fila (Cuenta, Fase 6): se acomodan en dos columnas si no caben en una. */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.btn-row > .btn {
+  flex: 1 1 10rem;
 }
 
 /* ---------- Expediente (Fase 2: RF-05, RF-06, RF-07) ---------- */

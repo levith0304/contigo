@@ -17,6 +17,8 @@ import { WipeData } from '../features/record/WipeData';
 import { PrivacyNotice } from '../features/privacy/PrivacyNotice';
 import { ProtectedGate } from '../features/privacy/ProtectedGate';
 import { Settings } from '../features/settings/Settings';
+import { Account } from '../features/account/Account';
+import { Faq } from '../features/help/Faq';
 import { Complaint } from '../features/record/Complaint';
 import { ExportPdf } from '../features/record/ExportPdf';
 import { IncidentDetail } from '../features/record/IncidentDetail';
@@ -78,6 +80,8 @@ const HEADINGS: Readonly<Record<Exclude<RouteId, '/'>, string>> = {
   '/d5': 'Exportar PDF',
   '/d6': 'Preparar denuncia',
   '/c1': 'Ajustes',
+  '/c2': 'Cuenta',
+  '/h1': 'Ayuda',
   '/i1': 'Privacidad',
 };
 
@@ -117,6 +121,8 @@ function ScreenFor({ route }: { readonly route: string }) {
   if (route === '/p3') return <ForgotPin />;
   if (route === '/d4') return <WipeData />;
   if (route === '/c1') return <Settings />;
+  if (route === '/c2') return <Account />;
+  if (route === '/h1') return <Faq />;
   if (route === '/i1') return <PrivacyNotice />;
   const Protected = PROTECTED_SCREENS[route];
   if (Protected !== undefined) {

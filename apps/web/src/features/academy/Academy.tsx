@@ -8,12 +8,12 @@
  * - `/e1/N/q`: evaluación con puntaje y explicación por pregunta (RF-21, AC-4.2; D-13: 70 %).
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { RouteId } from '../../app/routes';
+import { isRouteId, type RouteId } from '../../app/routes';
 import { lessonState, moduleSummary, parseBody, scoreQuiz, type QuizScore } from '../../core/academy';
 import type { ContentModule } from '../../core/storage';
-import { ACADEMY_MODULES, ACADEMY_REVIEW, moduleAt } from '../../content/academy';
-import { BASELINE_CONTENT } from '../../content/baseline';
+import { ACADEMY_REVIEW } from '../../content/academy';
 import { academyStore, useAcademyData } from '../../services/academy';
+import { currentContent, useContent } from '../../services/content';
 import { coins, useCoins } from '../../services/coins';
 import { navigator } from '../../services/navigation';
 import { IconChevron, IconQuiz } from '../../ui/icons';
@@ -23,6 +23,18 @@ const DOCUMENT_TITLE = 'Aprender';
 
 function go(route: string): void {
   navigator.go(route as RouteId);
+}
+
+/**
+ * Módulos del contenido vigente (el publicado desde el panel o el del build, RF-37) que tienen
+ * pantalla en esta versión de la app: un módulo nuevo sin ruta `/e1/N` no se muestra.
+ */
+function useModules(): readonly ContentModule[] {
+  return useContent().modules.filter((module) => isRouteId(`/e1/${module.position}`));
+}
+
+function useModuleAt(position: number): ContentModule | undefined {
+  return useModules().find((module) => module.position === position);
 }
 
 /**
@@ -120,6 +132,7 @@ function quizLabel(module: ContentModule, summary: ReturnType<typeof moduleSumma
 export function AcademyHome() {
   const data = useAcademyData();
   const wallet = useCoins();
+  const modules = useModules();
   return (
     <Screen heading="Aprender" documentTitle={DOCUMENT_TITLE}>
       <p className="lead">Lecciones cortas, gratis y sin cuenta. Funcionan sin internet.</p>
@@ -135,7 +148,7 @@ export function AcademyHome() {
         />
       </ul>
       <ul className="list">
-        {ACADEMY_MODULES.map((module) => {
+        {modules.map((module) => {
           const summary = moduleSummary(module, data.progress, data.results);
           const quiz = summary.quiz?.passed === true ? ' Evaluación aprobada.' : '';
           // Etapas del tema: sus lecciones y, al final, la evaluación.
@@ -160,7 +173,7 @@ export function AcademyHome() {
 
 export function ModuleView({ modulePosition }: { readonly modulePosition: number }) {
   const data = useAcademyData();
-  const module = moduleAt(modulePosition);
+  const module = useModuleAt(modulePosition);
   if (module === undefined) return <Missing />;
   const summary = moduleSummary(module, data.progress, data.results);
   const byLesson = new Map(data.progress.map((item) => [item.lessonKey, item]));
@@ -214,7 +227,7 @@ export function ModuleView({ modulePosition }: { readonly modulePosition: number
 }
 
 export function LessonView({ modulePosition, lessonPosition }: { readonly modulePosition: number; readonly lessonPosition: number }) {
-  const module = moduleAt(modulePosition);
+  const module = useModuleAt(modulePosition);
   const lesson = module?.lessons.find((item) => item.position === lessonPosition);
   const sections = lesson === undefined ? [] : [...lesson.sections].sort((a, b) => a.position - b.position);
   const [index, setIndex] = useState(0);
@@ -369,7 +382,7 @@ export function LessonView({ modulePosition, lessonPosition }: { readonly module
 }
 
 export function QuizView({ modulePosition }: { readonly modulePosition: number }) {
-  const module = moduleAt(modulePosition);
+  const module = useModuleAt(modulePosition);
   const ids = useId();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState(0);
@@ -401,7 +414,7 @@ export function QuizView({ modulePosition }: { readonly modulePosition: number }
         correct: result.correct,
         total: result.total,
         passed: result.passed,
-        contentVersion: BASELINE_CONTENT.version,
+        contentVersion: currentContent().version,
       })
       .catch(() => setSaveFailed(true));
     // RF-25: monedas solo al aprobar (D-13). Reprobar no paga nada.

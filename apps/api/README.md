@@ -1,9 +1,19 @@
-# API de Contigo (Fase 4)
+# API de Contigo (Fases 4, 6 y 7)
 
-Servidor del **verificador de enlaces** (RF-24). Node.js 24 + TypeScript + Fastify (ADR-001), con **PostgreSQL 18** local para el futuro de cuentas y panel (Fases 6 y 7). El verificador **no** usa la base: no guarda enlaces.
+Servidor del **verificador de enlaces** (RF-24), de la **cuenta opcional** (RF-29 a RF-32) y del **panel de contenido** (RF-37). Node.js 24 + TypeScript + Fastify (ADR-001), con **PostgreSQL 18**. El verificador **no** usa la base: no guarda enlaces.
 
 - **Contratos:** `docs/architecture/contracts/openapi.yaml` y `links-check.md`.
-- **Decisiones:** `docs/architecture/fase-4-decisiones.md`.
+- **Decisiones:** `docs/architecture/fase-4-decisiones.md`, `fase-6-decisiones.md`, `fase-7-decisiones.md`.
+
+## Panel de contenido (Fase 7)
+
+1. Llaves: `corepack pnpm run content:keys`. Guarda `ADMIN_KEY` y `CONTENT_SIGNING_KEY` en `.env` (o en los secretos del hospedaje) y usa `VITE_CONTENT_PUBLIC_KEYS` al construir la app.
+2. Base: `corepack pnpm run db:migrate` (aplica `0002` y `0003`).
+3. Contenido inicial: `corepack pnpm run content:seed` (copia el contenido base de la app; repetir no pisa nada).
+4. Personas: `corepack pnpm run admin:create -- correo@ejemplo.org owner` (roles: `editor`, `publisher`, `owner`). Muestra una sola vez la contraseña y el secreto TOTP.
+5. Abre `http://127.0.0.1:8787/admin`. Cada versión publicada llega a la app la próxima vez que se abra con internet, y se ve en el arranque siguiente.
+
+Sin `ADMIN_KEY` el panel responde 503; sin `CONTENT_SIGNING_KEY` se puede editar pero no publicar; sin versiones publicadas la app usa su contenido del build.
 
 ## Qué hace
 

@@ -10,6 +10,15 @@
  */
 import { useId, useState } from 'react';
 import type { Appearance } from '../../appearance/appearance';
+import {
+  applyPreferences,
+  preferenceStorage,
+  readPreferences,
+  writePreferences,
+  type Preferences,
+  type TextSize,
+  type ThemeChoice,
+} from '../../preferences/preferences';
 import { currentAppearance, setAppearance } from '../../appearance/apply';
 import { promptInstall, useInstallState } from '../../services/install';
 import { Screen } from '../../ui/Screen';
@@ -30,8 +39,27 @@ const OPTIONS: ReadonlyArray<{ mode: Appearance; label: string; detail: string; 
   },
 ];
 
+const TEXT_OPTIONS: ReadonlyArray<{ value: TextSize; label: string }> = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'large', label: 'Grande (125 %)' },
+  { value: 'xlarge', label: 'Muy grande (150 %)' },
+];
+
+const THEME_OPTIONS: ReadonlyArray<{ value: ThemeChoice; label: string }> = [
+  { value: 'system', label: 'Como mi teléfono' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+];
+
 export function Settings() {
   const ids = useId();
+  const [prefs, setPrefs] = useState<Preferences>(() => readPreferences(preferenceStorage()));
+
+  function changePrefs(next: Preferences): void {
+    setPrefs(next);
+    applyPreferences(document.documentElement, next);
+    writePreferences(preferenceStorage(), next);
+  }
   const [mode, setMode] = useState<Appearance>(() => currentAppearance());
   const [message, setMessage] = useState<{ tone: 'info' | 'warn'; text: string } | null>(null);
   const install = useInstallState();
@@ -81,6 +109,54 @@ export function Settings() {
           {message.text}
         </p>
       )}
+
+      <h2 className="section-title">Accesibilidad</h2>
+      <fieldset className="fieldset">
+        <legend className="field__label">Tamaño del texto</legend>
+        {TEXT_OPTIONS.map((option) => (
+          <label className="check option" key={option.value}>
+            <input
+              type="radio"
+              name={`${ids}-text`}
+              value={option.value}
+              checked={prefs.text === option.value}
+              onChange={() => changePrefs({ ...prefs, text: option.value })}
+            />
+            <span className="option__label">{option.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="fieldset">
+        <legend className="field__label">Tema</legend>
+        {THEME_OPTIONS.map((option) => (
+          <label className="check option" key={option.value}>
+            <input
+              type="radio"
+              name={`${ids}-theme`}
+              value={option.value}
+              checked={prefs.theme === option.value}
+              onChange={() => changePrefs({ ...prefs, theme: option.value })}
+            />
+            <span className="option__label">{option.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="field__hint">Se guardan en este dispositivo.</p>
+
+      <h2 className="section-title">Ayuda</h2>
+      <p>
+        <a className="btn btn--secondary" href="#/h1">
+          Preguntas frecuentes
+        </a>
+      </p>
+
+      <h2 className="section-title">Cuenta (opcional)</h2>
+      <p>Con una cuenta puedes respaldar tu progreso, tus monedas y tus formatos. No es necesaria para usar la app.</p>
+      <p>
+        <a className="btn btn--secondary" href="#/c2">
+          Mi cuenta
+        </a>
+      </p>
 
       <h2 className="section-title">Instalar la app</h2>
       {install === 'installed' ? (

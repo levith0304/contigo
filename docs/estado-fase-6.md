@@ -30,6 +30,53 @@
 | AC-6.4 a AC-6.6: datos sembrados, respaldo y eliminación de cuenta | ⬜ no iniciado | Respaldo, fusión y eliminación no están en este corte |
 | AC-6.7: solo HTTPS; el aviso de privacidad incluye datos de cuenta | ◐ parcial | Las cookies son `Secure`. **Falta** actualizar el aviso (`privacy-text.ts`) |
 
+## 2b. Segundo corte (2026-11-19): respaldo y eliminación
+
+| Pieza | Requisitos | Dónde |
+|---|---|---|
+| `GET /v1/me/backup` con ETag y 304 | RF-31 | `apps/api/src/account/routes.ts`, `backup/backup.ts` |
+| `POST /v1/me/backup/merge`: unión de monedas por id, progreso y resultados, formatos; saldo recalculado y nunca negativo | RF-31, RF-25, RF-27, RNF-4 | `backup/backup.ts` |
+| Eliminar cuenta en dos pasos (contraseña + reto de 5 min + frase exacta) y borrado en cascada | RF-32 | `account/routes.ts`, migración `0002` |
+| Proxy de Vite para `/v1/auth` y `/v1/me`, con cookies y cabeceras | RF-30 | `apps/web/vite.config.ts` |
+
+**Pruebas (2026-11-19):** API 141 de 141 (incluye 15 nuevas de respaldo y eliminación contra PostgreSQL real). Tipos sin errores. Las pruebas de base de datos de 0001 se adaptaron a la columna nueva `occurred_on`.
+
+## 2c. Tercer corte (2026-11-19): interfaz y aviso
+
+| Pieza | Requisitos | Dónde |
+|---|---|---|
+| Pantalla "Mi cuenta" (`/#/c2`): crear cuenta o iniciar sesión, con aviso de que no hay recuperación; guardar progreso; cerrar sesión; eliminar cuenta en dos pasos con la frase | RF-29 a RF-32 | `apps/web/src/features/account/Account.tsx`, `services/account.ts` |
+| Enlace "Mi cuenta" desde Ajustes | RF-29 | `features/settings/Settings.tsx` |
+| Aviso de privacidad: sección "Cuenta opcional" con qué se guarda, qué no y cómo borrar | RF-19, AC-6.7 | `features/privacy/privacy-text.ts` |
+| Pruebas e2e de cuenta (4 casos × 2 temas): enlace desde Ajustes, aviso de recuperación, servidor apagado con ayuda intacta, accesibilidad | AC-6.1, RNF-9 | `apps/web/e2e/phase6.e2e.ts` |
+
+**Pruebas (2026-11-19):**
+- Tipos de la app: sin errores. Pruebas unitarias: 656 de 656. Build correcto.
+- e2e de la Fase 6: 8 de 8 (en Edge).
+- e2e completo: 101 de 104 en la primera corrida. Dos fallos eran de la prueba de privacidad (el título de la sección cambió a "Cuenta opcional"; ya se actualizó) y uno de la prueba de PIN en `movil-claro`, que pasó al repetirla (**prueba intermitente, no atribuida a la Fase 6 y pendiente de vigilar**). Repetida la suite de privacidad y PIN: 32 de 32.
+
+## 2d. Cuarto corte (2026-11-19): restaurar en otro dispositivo
+
+| Pieza | Requisitos | Dónde |
+|---|---|---|
+| Restaurar el respaldo: agrega monedas (con su día original, sin duplicar premios ni formatos, con saldo suficiente), une las secciones de las lecciones y copia los resultados que el dispositivo no tiene | RF-31 | `apps/web/src/services/restore.ts`, `services/coins.ts` (`importCoins`) |
+| Botón "Restaurar mi respaldo aquí" en Mi cuenta | RF-31 | `features/account/Account.tsx` |
+
+**Límites conocidos de la restauración:**
+- El número de intentos de una evaluación no se copia: en el dispositivo nuevo queda en 1.
+- La versión de contenido de un resultado copiado queda en 1 (el servidor no la guarda).
+- El día de cada movimiento sí se conserva; la hora no existe en el modelo local.
+- Una lección copiada como "leída" solo si el servidor la tiene completa.
+
+**Pruebas (2026-11-19):** unitarias 658 de 658 (2 nuevas de importación contra IndexedDB simulado); e2e completo 104 de 104 en Edge; build correcto; tipos sin errores.
+
+**Pendiente:**
+- Revisión de seguridad interna en `docs/security/revision-fase-6.md`; la externa sigue pendiente.
+- Límites de intentos en la base (S6-1) y rol de base separado (S6-5).
+- Actualizar `openapi.yaml` con la forma real del respaldo.
+
+Antes, en el tramo 2b: el contrato `openapi.yaml` aún describe la forma anterior del respaldo (ver decisiones).
+
 ## 3. Pruebas ejecutadas (2026-11-19)
 
 | Prueba | Resultado |

@@ -148,10 +148,11 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   },
   {
     id: 'futuro',
-    title: 'Funciones que todavía no existen',
+    title: 'Cuenta opcional',
     paragraphs: [
-      'Hoy la app no tiene cuentas.',
-      'Si en el futuro puedes crear una cuenta, este aviso dirá qué datos se guardan en el servidor.',
+      'No necesitas cuenta para usar la app. Si la creas, guardamos en el servidor tu correo y tu contraseña, esta última solo de forma irreversible: no se puede leer, nunca está en claro.',
+      'Con cuenta, también guardamos tu respaldo: progreso de la Academia, monedas y formatos desbloqueados. No guardamos incidentes, evidencias, expedientes ni contactos: esos quedan solo en tu dispositivo.',
+      'Puedes eliminar tu cuenta y sus datos del servidor en cualquier momento. Eliminarla no borra lo que hay en tu dispositivo. Si olvidas la contraseña, no podemos recuperar tu respaldo: no hay correo de recuperación.',
     ],
   },
   {

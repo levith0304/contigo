@@ -12,6 +12,9 @@
     "db:setup": "node --env-file=.env src/db/setup-cli.ts",
     "db:migrate": "node --env-file=.env src/db/migrate-cli.ts",
     "db:migrate:test": "node --env-file=.env src/db/migrate-cli.ts --test",
+    "admin:create": "node --env-file=.env src/admin/create-admin-cli.ts",
+    "content:seed": "node --env-file=.env --import ./scripts/register-web-import.mjs src/admin/seed-cli.ts",
+    "content:keys": "node src/admin/keys-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -2,6 +2,8 @@
 html,
 body {
   margin: 0;
+  /* `vh` antes de `dvh`: navegadores anteriores (Safari < 15.4, Firefox < 101) ignoran `dvh`. */
+  min-height: 100vh;
   min-height: 100dvh;
   background: #20262b;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -13,6 +15,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 1.5rem;
+  min-height: 100vh;
   min-height: 100dvh;
   padding: 1rem;
   user-select: none;

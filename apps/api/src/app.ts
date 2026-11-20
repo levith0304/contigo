@@ -18,6 +18,9 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import type { Pool } from 'pg';
+import { registerAccountRoutes } from './account/routes.ts';
+import { registerPublicContentRoutes } from './admin/public-content.ts';
+import { registerAdminRoutes, type AdminDeps } from './admin/routes.ts';
 import { registerAuthRoutes } from './auth/routes.ts';
 import type { ApiConfig } from './config.ts';
 import { problem } from './http.ts';
@@ -37,6 +40,10 @@ export interface AppDeps {
   database?: { ping(): Promise<boolean> } | null;
   /** Cuentas (Fase 6): pool de PostgreSQL y llave de tokens. Sin ellos, `/v1/auth/*` responde 503. */
   auth?: { pool: Pool; key: Buffer } | null;
+  /** Panel de administración (Fase 7). Sin él, `/admin*` responde 503. */
+  admin?: AdminDeps | null;
+  /** Base de la que se sirve el contenido publicado. Sin ella, `/v1/content/*` responde 404. */
+  contentPool?: Pool | null;
   /** Destino de los registros (pruebas). Por defecto, la salida estándar. */
   logStream?: Writable;
   now?: () => number;
@@ -143,6 +150,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // ---------- Cuentas opcionales (Fase 6: RF-29, RF-30) ----------
   registerAuthRoutes(app, { config, auth: deps.auth ?? null, now });
+  registerAccountRoutes(app, { auth: deps.auth ?? null, now });
+
+  // ---------- Panel de administración y contenido publicado (Fase 7: RF-37) ----------
+  registerAdminRoutes(app, deps.admin ?? null, now);
+  registerPublicContentRoutes(app, deps.contentPool ?? null);
 
   // ---------- /health (RNF-7) ----------
   app.get('/health', async (request, reply) => {
