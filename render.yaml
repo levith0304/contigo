@@ -29,6 +29,10 @@ services:
         value: https://contigo-3up.pages.dev
       - key: ADMIN_ORIGINS
         value: https://contigo-3up.pages.dev
+      # TEMPORAL (decisión del responsable, 2026-11-20): panel sin TOTP, solo contraseña.
+      # Para volver a exigirlo, borrar esta variable o ponerla en "true" (S7-2).
+      - key: ADMIN_TOTP_REQUIRED
+        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: AUTH_TOKEN_KEY

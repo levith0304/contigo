@@ -26,7 +26,9 @@ Probado en local (2026-11-19) con `wrangler pages dev` y la API con base de prue
 - Conexión probada desde la API con TLS verificado (PostgreSQL 17.12).
 - Migraciones `0001` a `0003` aplicadas; contenido base sembrado (2 líneas, 5 temas, 6 formatos, 6 guías).
 - **Endurecimiento aplicado** (`db/supabase-endurecer.sql`): Supabase había dado a `anon` y `authenticated` todos los permisos sobre las tablas; se quitaron y se activó RLS en las 23 tablas. Correrlo de nuevo después de cada migración.
-- Pendiente: rol `contigo_api`, host de la API, secretos y despliegue de Cloudflare.
+- **2026-11-20, en producción:** rol `contigo_api` creado y probado (lee y escribe filas, no cambia tablas, borra cuentas en cascada); API en Render (`https://contigo-api-ehfv.onrender.com`, plan gratuito, Ohio) desde `render.yaml`; secretos pegados por el responsable; Cloudflare con `API_ORIGIN` y `PROXY_SECRET`; app desplegada con `VITE_CONTENT_PUBLIC_KEYS`; cuenta owner del panel creada.
+- **Prueba de humo en producción (por Cloudflare):** crear cuenta, datos de la cuenta, guardar y leer respaldo, renovar sesión, pedir y confirmar eliminación, cuenta inexistente después: todo correcto. No quedaron datos (solo la lápida anónima de la cuenta de prueba).
+- Pendiente: primera publicación desde el panel (hoy la app usa el contenido del build) y restringir `/admin` con Cloudflare Access (S7-4).
 
 ## 1. Supabase **(responsable)**
 

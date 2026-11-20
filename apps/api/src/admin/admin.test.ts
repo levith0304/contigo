@@ -80,7 +80,7 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
     app = buildApp({
       config: readConfig({}),
       provider: createSimulatedProvider(),
-      admin: { pool, keys, signingKey: parseSigningKey(pair.privateKeyBase64), origins: [ORIGIN] },
+      admin: { pool, keys, signingKey: parseSigningKey(pair.privateKeyBase64), origins: [ORIGIN], totpRequired: true },
       contentPool: pool,
     });
     owner = await createAdmin(pool, keys, 'Duena@Ejemplo.org', 'owner');
@@ -175,6 +175,49 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
       const { headers } = await signedIn(editor);
       expect((await app.inject({ method: 'POST', url: '/admin/v1/content/publish', headers, payload: {} })).statusCode).toBe(403);
       expect((await app.inject({ method: 'GET', url: '/admin/v1/audit-log', headers })).statusCode).toBe(403);
+    });
+
+    it('con TOTP obligatorio, sin código no entra aunque la contraseña sea correcta', async () => {
+      const admin = await createAdmin(pool, keys as NonNullable<typeof keys>, 'sin-codigo@ejemplo.org', 'editor');
+      const remoteAddress = nextIp();
+      const token = await csrf(remoteAddress);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/admin/v1/auth/login',
+        remoteAddress,
+        headers: { origin: ORIGIN, cookie: token.cookie, 'x-csrf-token': token.token },
+        payload: { email: admin.email, password: admin.password },
+      });
+      expect(res.statusCode).toBe(401);
+      expect((await app.inject({ method: 'GET', url: '/admin/v1/auth/config' })).json()).toEqual({ totp_required: true });
+    });
+
+    it('con ADMIN_TOTP_REQUIRED=false (decisión temporal) basta la contraseña; una incorrecta sigue fallando', async () => {
+      const relaxed = buildApp({
+        config: readConfig({}),
+        provider: createSimulatedProvider(),
+        admin: { pool, keys: keys as NonNullable<typeof keys>, signingKey: null, origins: [ORIGIN], totpRequired: false },
+      });
+      const admin = await createAdmin(pool, keys as NonNullable<typeof keys>, 'solo-contrasena@ejemplo.org', 'editor');
+      const enter = async (password: string) => {
+        const remoteAddress = nextIp();
+        const res = await relaxed.inject({ method: 'GET', url: '/admin/v1/auth/csrf', remoteAddress });
+        const cookie = String(res.headers['set-cookie']).split(';')[0] as string;
+        return relaxed.inject({
+          method: 'POST',
+          url: '/admin/v1/auth/login',
+          remoteAddress,
+          headers: { origin: ORIGIN, cookie, 'x-csrf-token': res.json().csrf_token },
+          payload: { email: admin.email, password },
+        });
+      };
+      expect((await relaxed.inject({ method: 'GET', url: '/admin/v1/auth/config' })).json()).toEqual({ totp_required: false });
+      expect((await enter('contraseña-incorrecta-1')).statusCode).toBe(401);
+      expect((await enter(admin.password)).statusCode).toBe(200);
+      expect(readConfig({ ADMIN_TOTP_REQUIRED: 'false' }).adminTotpRequired).toBe(false);
+      expect(readConfig({ ADMIN_TOTP_REQUIRED: 'no' }).adminTotpRequired).toBe(true);
+      expect(readConfig({}).adminTotpRequired).toBe(true);
+      await relaxed.close();
     });
 
     it('una escritura sin token CSRF se rechaza aunque haya sesión', async () => {

@@ -60,6 +60,11 @@ export interface AdminDeps {
   readonly signingKey: KeyObject | null;
   /** Orígenes desde los que se usa el panel (por defecto, el de la propia API). */
   readonly origins: readonly string[];
+  /**
+   * TOTP obligatorio (D-15). `false` solo por decisión del responsable (2026-11-20, temporal): el
+   * panel queda con contraseña y límite de intentos. Ver `fase-7-decisiones.md` y S7-2.
+   */
+  readonly totpRequired: boolean;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -259,13 +264,20 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps | null
     return { csrf_token: csrfFor(deps.keys.csrf, cookie) };
   });
 
+  // Qué pide el formulario de inicio de sesión (no revela nada de las cuentas).
+  app.get('/admin/v1/auth/config', async (request, reply) => {
+    if (deps === null) return unavailable(request, reply);
+    return { totp_required: deps.totpRequired };
+  });
+
   app.post(
     '/admin/v1/auth/login',
     {
       schema: {
         body: {
           type: 'object',
-          required: ['email', 'password', 'totp'],
+          // `totp` solo es obligatorio si el panel lo exige (se comprueba abajo).
+          required: ['email', 'password'],
           additionalProperties: false,
           properties: {
             email: { type: 'string', maxLength: 254 },
@@ -280,7 +292,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps | null
       if (!sameSiteOk(request, deps)) {
         return problem(reply, request, 403, 'forbidden', 'Prohibido', 'La petición no pasó la comprobación de origen o de CSRF.');
       }
-      const body = request.body as { email: string; password: string; totp: string };
+      const body = request.body as { email: string; password: string; totp?: string };
       const email = body.email.normalize('NFKC').trim().toLowerCase();
       const emailKey = keyedHash(deps.keys.throttle, `admin|${email}`);
       const ipKey = keyedHash(deps.keys.throttle, `ip|${request.clientIp}`);
@@ -300,26 +312,35 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps | null
       const admin = found.rows[0];
       // Siempre se verifica la contraseña (hash ficticio si no existe): mismo tiempo y mismo error.
       const passwordOk = await verifyPassword(body.password, admin?.password_hash ?? null);
-      let step: number | null = null;
-      if (passwordOk && admin !== undefined && admin.totp_secret_enc !== null) {
-        try {
-          const secret = open(deps.keys.totp, admin.totp_secret_enc);
-          step = verifyTotp(secret, body.totp, now(), admin.totp_last_step === null ? null : Number(admin.totp_last_step));
-        } catch {
-          step = null;
+      let accepted = false;
+      if (!deps.totpRequired) {
+        // Sin TOTP (decisión temporal del responsable): basta la contraseña.
+        if (passwordOk && admin !== undefined) {
+          await deps.pool.query('UPDATE admin_users SET last_login_at = now() WHERE id = $1', [admin.id]);
+          accepted = true;
         }
+      } else {
+        let step: number | null = null;
+        if (passwordOk && admin !== undefined && admin.totp_secret_enc !== null) {
+          try {
+            const secret = open(deps.keys.totp, admin.totp_secret_enc);
+            step = verifyTotp(secret, body.totp ?? '', now(), admin.totp_last_step === null ? null : Number(admin.totp_last_step));
+          } catch {
+            step = null;
+          }
+        }
+        // El paso se guarda solo si es mayor que el último: un código no sirve dos veces.
+        accepted =
+          step !== null && admin !== undefined
+            ? ((
+                await deps.pool.query(
+                  `UPDATE admin_users SET totp_last_step = $2, last_login_at = now()
+                    WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)`,
+                  [admin.id, step],
+                )
+              ).rowCount ?? 0) > 0
+            : false;
       }
-      // El paso se guarda solo si es mayor que el último: un código no sirve dos veces.
-      const accepted =
-        step !== null && admin !== undefined
-          ? ((
-              await deps.pool.query(
-                `UPDATE admin_users SET totp_last_step = $2, last_login_at = now()
-                  WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)`,
-                [admin.id, step],
-              )
-            ).rowCount ?? 0) > 0
-          : false;
       if (!accepted || admin === undefined) {
         await throttleFail(deps.pool, 'admin_email', emailKey);
         await throttleFail(deps.pool, 'ip', ipKey);

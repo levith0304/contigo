@@ -23,7 +23,7 @@
         <form id="login-form">
           <label>Correo <input name="email" type="email" autocomplete="username" required /></label>
           <label>Contraseña <input name="password" type="password" autocomplete="current-password" required /></label>
-          <label>Código de la app autenticadora
+          <label id="totp-field">Código de la app autenticadora
             <input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
           </label>
           <button type="submit">Entrar</button>

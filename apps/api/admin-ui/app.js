@@ -64,6 +64,16 @@ function table(target, headers, rows) {
 // ---------- Sesión ----------
 async function start() {
   await refreshCsrf();
+  // Si el panel no pide TOTP (decisión temporal), el campo del código no se muestra.
+  try {
+    const config = await api('GET', '/admin/v1/auth/config');
+    if (!config.totp_required) {
+      $('#totp-field').hidden = true;
+      $('#login-form').elements.totp.required = false;
+    }
+  } catch {
+    // Sin configuración: se deja el campo, que es lo más seguro.
+  }
   try {
     me = await api('GET', '/admin/v1/me');
     showPanel();
@@ -76,10 +86,11 @@ $('#login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   try {
+    const totp = String(form.get('totp') ?? '').trim();
     const result = await api('POST', '/admin/v1/auth/login', {
       email: form.get('email'),
       password: form.get('password'),
-      totp: form.get('totp'),
+      ...(totp === '' ? {} : { totp }),
     });
     me = result.admin;
     event.target.reset();

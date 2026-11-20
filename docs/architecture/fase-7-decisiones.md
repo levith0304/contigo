@@ -14,6 +14,7 @@
 |---|---|---|
 | Dónde vive el panel | Página propia servida por la API en `/admin`, **fuera** del paquete de la app | La app de las usuarias no debe contener ni enlazar el panel (modo discreto, superficie de ataque) |
 | Alta de administradores | Script `create-admin` fuera de banda: genera contraseña y secreto TOTP, los muestra una sola vez | D-15. Sin autorregistro |
+| **TOTP apagado temporalmente** | **2026-11-20, decisión del responsable:** "no quiero usar la app de autenticación de momento". En producción `ADMIN_TOTP_REQUIRED=false`: el panel pide solo correo y contraseña (con el límite de 5 fallos en la base). El código sigue implementado: se vuelve a exigir quitando la variable. Se le advirtió el riesgo (S7-2) | Decisión del responsable, reversible |
 | Inicio de sesión | Correo + contraseña (Argon2id) + código TOTP (RFC 6238, 6 dígitos, 30 s, ±1 paso) en un solo paso; un código no se puede reutilizar | D-15, contrato |
 | Secreto TOTP | Cifrado con AES-256-GCM; llave derivada de `ADMIN_KEY` (variable de entorno, ≥32 caracteres) | `backend-skeleton.md`: "secreto TOTP cifrado" |
 | Sesión del panel | Cookie opaca `__Secure-contigo_adm` (`HttpOnly; Secure; SameSite=Strict; Path=/admin`), solo su hash en `admin_sessions`, 12 h absolutas, sin renovar | `backend-skeleton.md` §sesión de 12 h. Más simple que el JWT con renovación del contrato; se documenta como desviación |

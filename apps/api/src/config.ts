@@ -40,6 +40,8 @@ export interface ApiConfig {
   readonly contentSigningKey: string | null;
   /** Orígenes desde los que se usa el panel. */
   readonly adminOrigins: readonly string[];
+  /** TOTP del panel (D-15). Solo `ADMIN_TOTP_REQUIRED=false` lo apaga; cualquier otro valor lo exige. */
+  readonly adminTotpRequired: boolean;
 }
 
 const GOOGLE_V4_ENDPOINT = 'https://safebrowsing.googleapis.com/v4/threatMatches:find';
@@ -93,6 +95,7 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>, ar
     adminKey: env.ADMIN_KEY === undefined || env.ADMIN_KEY.trim() === '' ? null : env.ADMIN_KEY.trim(),
     contentSigningKey:
       env.CONTENT_SIGNING_KEY === undefined || env.CONTENT_SIGNING_KEY.trim() === '' ? null : env.CONTENT_SIGNING_KEY.trim(),
+    adminTotpRequired: env.ADMIN_TOTP_REQUIRED?.trim() !== 'false',
     adminOrigins: (env.ADMIN_ORIGINS ?? 'http://127.0.0.1:8787,http://localhost:8787')
       .split(',')
       .map((origin) => origin.trim())

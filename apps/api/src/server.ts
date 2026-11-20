@@ -32,7 +32,7 @@ const app = buildApp({
   provider,
   database: pool === null ? null : { ping: () => ping(pool) },
   auth: pool !== null && authKey !== null ? { pool, key: authKey } : null,
-  admin: pool !== null && adminKeys !== null ? { pool, keys: adminKeys, signingKey, origins: config.adminOrigins } : null,
+  admin: pool !== null && adminKeys !== null ? { pool, keys: adminKeys, signingKey, origins: config.adminOrigins, totpRequired: config.adminTotpRequired } : null,
   contentPool: pool,
 });
 if (pool !== null) app.addHook('onClose', async () => pool.end());
@@ -44,6 +44,7 @@ else if (!(await ping(pool))) app.log.warn('La base de datos no responde: /healt
 if (pool === null || authKey === null) app.log.warn('Cuentas desactivadas: falta DATABASE_URL o AUTH_TOKEN_KEY.');
 if (pool === null || adminKeys === null) app.log.warn('Panel desactivado: falta DATABASE_URL o ADMIN_KEY.');
 else if (signingKey === null) app.log.warn('Sin CONTENT_SIGNING_KEY: el panel funciona pero no puede publicar.');
+if (adminKeys !== null && !config.adminTotpRequired) app.log.warn('Panel SIN TOTP (ADMIN_TOTP_REQUIRED=false): solo contraseña.');
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
