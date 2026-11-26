@@ -67,10 +67,12 @@ export function createApiProxy(fetcher: typeof fetch = fetch) {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       // Un filtro delante del host (p. ej. el desafío anti-bots de Cloudflare en onrender.com) contesta
-      // con su página HTML. La API solo responde JSON o vacío: lo demás no se reenvía, para no mostrar
-      // a la usuaria una página ajena ni el dominio interno del host.
+      // con su página HTML. No se reenvía, para no mostrar a la usuaria una página ajena ni el dominio
+      // interno del host. `/v1/*` solo responde JSON o vacío, así que ahí cualquier HTML es ajeno;
+      // `/admin` SÍ sirve su propia página HTML (admin-ui) y debe pasar.
       const contentType = response.headers.get('content-type') ?? '';
-      if (response.headers.has('cf-mitigated') || contentType.toLowerCase().startsWith('text/html')) {
+      const foreignHtml = incoming.pathname.startsWith('/v1/') && contentType.toLowerCase().startsWith('text/html');
+      if (response.headers.has('cf-mitigated') || foreignHtml) {
         await response.body?.cancel();
         return problem(502, 'api-unreachable', 'No pudimos conectar con el servicio. Intenta más tarde. La ayuda sigue funcionando.');
       }

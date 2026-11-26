@@ -76,6 +76,16 @@ describe('reenvío de Cloudflare a la API', () => {
     const html = createApiProxy((async () => new Response(page, { status: 200, headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch);
     expect((await html(new Request('https://x.test/v1/content/latest'), ENV)).status).toBe(502);
 
+    // El panel sí sirve su propia página HTML: pasa tal cual.
+    const adminPage = '<!doctype html><title>Panel</title>';
+    const admin = createApiProxy((async () =>
+      new Response(adminPage, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })) as unknown as typeof fetch);
+    const panel = await admin(new Request('https://x.test/admin'), ENV);
+    expect(panel.status).toBe(200);
+    expect(await panel.text()).toBe(adminPage);
+    // Pero un desafío delante del panel tampoco llega.
+    expect((await challenged(new Request('https://x.test/admin'), ENV)).status).toBe(502);
+
     // Un 429 propio de la API (JSON) sí pasa tal cual.
     const limited = createApiProxy((async () =>
       new Response('{"code":"rate-limited"}', { status: 429, headers: { 'content-type': 'application/problem+json' } })) as unknown as typeof fetch);
