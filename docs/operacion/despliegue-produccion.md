@@ -116,7 +116,7 @@ Pasos (responsable crea la cuenta y pega los secretos; nada de esto va al reposi
 **Hecho (2026-11-25): Fly.io.** Desplegar una versión nueva de la API desde la raíz del repositorio:
 
 ```powershell
-& "$env:USERPROFILE\.flyinlyctl.exe" deploy --app contigo-api --remote-only --ha=false
+& "$env:USERPROFILE\.fly\bin\flyctl.exe" deploy --app contigo-api --remote-only --ha=false
 ```
 
 Secretos: `flyctl secrets list --app contigo-api` (solo muestra resúmenes). Para cambiar uno:
