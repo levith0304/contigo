@@ -28,6 +28,7 @@ Probado en local (2026-11-19) con `wrangler pages dev` y la API con base de prue
 - **Endurecimiento aplicado** (`db/supabase-endurecer.sql`): Supabase había dado a `anon` y `authenticated` todos los permisos sobre las tablas; se quitaron y se activó RLS en las 23 tablas. Correrlo de nuevo después de cada migración.
 - **2026-11-20, en producción:** rol `contigo_api` creado y probado (lee y escribe filas, no cambia tablas, borra cuentas en cascada); API en Render (`https://contigo-api-ehfv.onrender.com`, plan gratuito, Ohio) desde `render.yaml`; secretos pegados por el responsable; Cloudflare con `API_ORIGIN` y `PROXY_SECRET`; app desplegada con `VITE_CONTENT_PUBLIC_KEYS`; cuenta owner del panel creada.
 - **Prueba de humo en producción (por Cloudflare):** crear cuenta, datos de la cuenta, guardar y leer respaldo, renovar sesión, pedir y confirmar eliminación, cuenta inexistente después: todo correcto. No quedaron datos (solo la lápida anónima de la cuenta de prueba).
+- **2026-11-25, API movida a Fly.io** (§4.1): app `contigo-api` en `https://contigo-api.fly.dev` (región `ord`, Chicago), desde `fly.toml` + `Dockerfile.api`; secretos cargados con `fly secrets import` desde los archivos locales del equipo (usuario de base `contigo_api`); Cloudflare con `API_ORIGIN=https://contigo-api.fly.dev`. Comprobado por Cloudflare: `/v1/push/key` 200, `/v1/me/backup` 401 JSON, `/v1/content/latest` 404 JSON. Migración `0004_avisos_push` aplicada (RLS, política de `contigo_api`, sin permisos para `anon`/`authenticated`). Avisos push activados y desactivados en producción con Edge (WNS).
 - Pendiente: primera publicación desde el panel (hoy la app usa el contenido del build) y restringir `/admin` con Cloudflare Access (S7-4).
 
 ## 1. Supabase **(responsable)**
@@ -111,6 +112,16 @@ Pasos (responsable crea la cuenta y pega los secretos; nada de esto va al reposi
 5. Comprobar **a través de Cloudflare** (lo que fallaba): `https://contigo-3up.pages.dev/v1/content/latest`
    debe devolver JSON, no una página de desafío. Después, las comprobaciones de la sección 7.
 6. Solo cuando todo pase: suspender el servicio de Render y retirar o marcar como histórico `render.yaml`.
+
+**Hecho (2026-11-25): Fly.io.** Desplegar una versión nueva de la API desde la raíz del repositorio:
+
+```powershell
+& "$env:USERPROFILE\.flyinlyctl.exe" deploy --app contigo-api --remote-only --ha=false
+```
+
+Secretos: `flyctl secrets list --app contigo-api` (solo muestra resúmenes). Para cambiar uno:
+`flyctl secrets set NOMBRE=valor --app contigo-api` (escrito por la persona responsable, nunca en el repositorio).
+Fly apaga la máquina sin tráfico y la arranca con la primera petición (unos segundos).
 
 Requisito del host nuevo: que **no** filtre con desafíos de navegador el tráfico que llega desde
 Cloudflare Workers. Si también lo hace, el paso 5 lo mostrará (502 `api-unreachable`) y hay que elegir otro.

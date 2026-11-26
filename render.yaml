@@ -1,3 +1,7 @@
+# HISTÓRICO desde 2026-11-25: la API se movió a Fly.io (fly.toml). El filtro anti-bots de onrender.com
+# bloquea el reenvío de Cloudflare (docs/operacion/despliegue-produccion.md §4.1). Suspender el servicio
+# en el panel de Render; este archivo queda solo como referencia.
+#
 # Render Blueprint: API de Contigo (cuentas, respaldo, panel y contenido publicado).
 # Guía: docs/operacion/despliegue-produccion.md
 #

@@ -1,0 +1,43 @@
+# Fly.io: API de Contigo (cuentas, respaldo, panel, contenido publicado y avisos push).
+# Reemplaza a Render (render.yaml), cuyo filtro anti-bots bloquea el reenvío de Cloudflare
+# (docs/operacion/despliegue-produccion.md §4.1). Misma imagen: Dockerfile.api.
+#
+# - Los SECRETOS no van aquí: `fly secrets set/import` (DATABASE_URL, AUTH_TOKEN_KEY, ADMIN_KEY,
+#   CONTENT_SIGNING_KEY, PROXY_SECRET, PUSH_VAPID_PRIVATE_KEY).
+# - Región Chicago (ord): cerca de la base de Supabase (us-east-2, Ohio).
+# - Las migraciones NO corren aquí: se aplican con el usuario dueño desde la computadora del equipo.
+app = "contigo-api"
+primary_region = "ord"
+
+[build]
+  dockerfile = "Dockerfile.api"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "8787"
+  DATABASE_CA_CERT_FILE = "apps/api/certs/supabase-prod-ca-2021.crt"
+  CORS_ALLOWED_ORIGINS = "https://contigo-3up.pages.dev"
+  ADMIN_ORIGINS = "https://contigo-3up.pages.dev"
+  # TEMPORAL (decisión del responsable, 2026-11-20): panel sin TOTP, solo contraseña (S7-2).
+  ADMIN_TOTP_REQUIRED = "false"
+  PUSH_VAPID_SUBJECT = "https://contigo-3up.pages.dev"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # Se apaga sin tráfico y arranca con la primera petición (cabe en la asignación gratuita).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "60s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
