@@ -61,6 +61,26 @@ describe('reenvío de Cloudflare a la API', () => {
     }) as unknown as typeof fetch);
     expect((await down(new Request('https://x.test/v1/me'), ENV)).status).toBe(502);
   });
+
+  it('una página de desafío o HTML del host no llega a la usuaria: 502 genérico en JSON', async () => {
+    const page = '<!DOCTYPE html><title>Just a moment...</title>contigo-api-ehfv.onrender.com';
+    const challenged = createApiProxy((async () =>
+      new Response(page, { status: 429, headers: { 'content-type': 'text/html; charset=UTF-8', 'cf-mitigated': 'challenge' } })) as unknown as typeof fetch);
+    const response = await challenged(new Request('https://x.test/v1/me/backup'), ENV);
+    expect(response.status).toBe(502);
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    const text = await response.text();
+    expect(text).not.toContain('onrender');
+    expect(JSON.parse(text).code).toBe('api-unreachable');
+
+    const html = createApiProxy((async () => new Response(page, { status: 200, headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch);
+    expect((await html(new Request('https://x.test/v1/content/latest'), ENV)).status).toBe(502);
+
+    // Un 429 propio de la API (JSON) sí pasa tal cual.
+    const limited = createApiProxy((async () =>
+      new Response('{"code":"rate-limited"}', { status: 429, headers: { 'content-type': 'application/problem+json' } })) as unknown as typeof fetch);
+    expect((await limited(new Request('https://x.test/v1/auth/login', { method: 'POST', body: '{}' }), ENV)).status).toBe(429);
+  });
 });
 
 describe('candado de la API (PROXY_SECRET)', () => {

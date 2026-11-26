@@ -66,6 +66,14 @@ export function createApiProxy(fetcher: typeof fetch = fetch) {
         redirect: 'manual',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      // Un filtro delante del host (p. ej. el desafío anti-bots de Cloudflare en onrender.com) contesta
+      // con su página HTML. La API solo responde JSON o vacío: lo demás no se reenvía, para no mostrar
+      // a la usuaria una página ajena ni el dominio interno del host.
+      const contentType = response.headers.get('content-type') ?? '';
+      if (response.headers.has('cf-mitigated') || contentType.toLowerCase().startsWith('text/html')) {
+        await response.body?.cancel();
+        return problem(502, 'api-unreachable', 'No pudimos conectar con el servicio. Intenta más tarde. La ayuda sigue funcionando.');
+      }
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
     } catch {
       return problem(502, 'api-unreachable', 'No pudimos conectar con el servicio. Intenta más tarde. La ayuda sigue funcionando.');
