@@ -82,6 +82,35 @@ Variables del servicio (todas como secretos del host):
 
 Comprobación de salud del host: `GET /health`.
 
+### 4.1 Render bloquea el reenvío de Cloudflare (2026-11-25): mover la API
+
+**Síntoma:** desde la app, todo `/v1/...` devolvía `429` con `cf-mitigated: challenge` y la página
+"Just a moment..." de `contigo-api-ehfv.onrender.com`. Desde fuera de Cloudflare, `GET /health` en
+Render responde 200 (con o sin `User-Agent`). El filtro anti-bots que hay delante de `onrender.com`
+desafía las peticiones que salen de Cloudflare Workers/Pages Functions, que no pueden resolver un desafío.
+Reintentar no ayuda. **No se debe "disfrazar" el reenvío de navegador:** sería evadir un control ajeno.
+
+**Decisión (responsable, 2026-11-25):** mover la API a otro host con la misma imagen (`Dockerfile.api`).
+Sin cambios de código. Desde ese día el reenvío convierte cualquier respuesta HTML o con `cf-mitigated`
+en un `502` JSON genérico (`api-unreachable`), así la app nunca muestra la página ni el dominio del host.
+
+Pasos (responsable crea la cuenta y pega los secretos; nada de esto va al repositorio):
+
+1. Crear el servicio desde este repositorio con `Dockerfile.api`, contexto `.`, puerto `8787`
+   (o el que pida el host, en `PORT`), comprobación de salud `GET /health`. Región cercana a Supabase
+   (us-east-2, Ohio) si existe.
+2. Copiar las variables de la tabla de arriba, con los **mismos** valores que hoy tiene Render
+   (`ADMIN_TOTP_REQUIRED=false` mientras siga la decisión temporal del panel).
+3. Comprobar desde fuera: `https://<nuevo-host>/health` → 200 y `/v1/content/latest` → 403 (sin el secreto).
+4. Cambiar el destino del reenvío y volver a publicar la app (sección 5):
+   `npx wrangler@4.155.0 pages secret put API_ORIGIN --project-name contigo` → `https://<nuevo-host>`.
+5. Comprobar **a través de Cloudflare** (lo que fallaba): `https://contigo-3up.pages.dev/v1/content/latest`
+   debe devolver JSON, no una página de desafío. Después, las comprobaciones de la sección 7.
+6. Solo cuando todo pase: suspender el servicio de Render y retirar o marcar como histórico `render.yaml`.
+
+Requisito del host nuevo: que **no** filtre con desafíos de navegador el tráfico que llega desde
+Cloudflare Workers. Si también lo hace, el paso 5 lo mostrará (502 `api-unreachable`) y hay que elegir otro.
+
 ## 5. Cloudflare Pages (coordinador)
 
 ```powershell
