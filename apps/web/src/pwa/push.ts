@@ -73,16 +73,29 @@ export async function enablePush(): Promise<PushResult> {
     return { ok: false, message: UNAVAILABLE };
   }
 
+  let subscription: PushSubscription;
   try {
-    const subscription =
+    subscription =
       (await reg.pushManager.getSubscription()) ??
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
-    if (await sendEndpoint('POST', subscription.endpoint)) return { ok: true };
-    await subscription.unsubscribe();
-    return { ok: false, message: UNAVAILABLE };
   } catch {
-    return { ok: false, message: UNAVAILABLE };
+    // El navegador no consiguió hablar con su servicio de push (p. ej. Brave lo trae apagado).
+    return { ok: false, message: subscribeFailureMessage(isBrave()) };
   }
+  if (await sendEndpoint('POST', subscription.endpoint)) return { ok: true };
+  await subscription.unsubscribe().catch(() => false);
+  return { ok: false, message: UNAVAILABLE };
+}
+
+/** Brave expone `navigator.brave`; trae apagado el servicio de push (usa el de Google). */
+export function isBrave(nav: Navigator = navigator): boolean {
+  return (nav as Navigator & { brave?: unknown }).brave !== undefined;
+}
+
+export function subscribeFailureMessage(brave: boolean): string {
+  return brave
+    ? 'Brave tiene apagados los avisos. En computadora, abre brave://settings/privacy y activa "Usar los servicios de Google para la mensajería push"; luego vuelve a intentarlo. Si no ves esa opción (por ejemplo en Android), abre la app en Chrome.'
+    : 'Este navegador no pudo activar los avisos. Revisa que tenga los avisos permitidos o prueba con Chrome.';
 }
 
 /** Quita la suscripción del navegador y, si hay red, también del servidor. Lo usa "Borrar mis datos". */
