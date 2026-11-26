@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview --strictPort --port 4173",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
     "test:a11y": "vite build && playwright test screens.a11y",
     "test:e2e": "vite build && playwright test"
   },
@@ -26,6 +26,9 @@
     "typescript": "7.0.2",
     "vite": "8.3.6",
     "vite-plugin-pwa": "2.0.0",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "workbox-core": "7.4.1",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1"
   }
 }

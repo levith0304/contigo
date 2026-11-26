@@ -15,6 +15,7 @@
     "admin:create": "node --env-file=.env src/admin/create-admin-cli.ts",
     "content:seed": "node --env-file=.env --import ./scripts/register-web-import.mjs src/admin/seed-cli.ts",
     "content:keys": "node src/admin/keys-cli.ts",
+    "push:keys": "node src/push/keys-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

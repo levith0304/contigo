@@ -24,6 +24,7 @@ import { registerAdminRoutes, type AdminDeps } from './admin/routes.ts';
 import { registerAuthRoutes } from './auth/routes.ts';
 import type { ApiConfig } from './config.ts';
 import { problem } from './http.ts';
+import { registerPushRoutes, type PushDeps } from './push/routes.ts';
 import { checkLinkCore } from './links/core.ts';
 import type { ThreatProvider } from './links/provider.ts';
 import { createDailyBudget, createRateLimiter, type RateDecision } from './links/rate-limit.ts';
@@ -42,6 +43,8 @@ export interface AppDeps {
   auth?: { pool: Pool; key: Buffer } | null;
   /** Panel de administración (Fase 7). Sin él, `/admin*` responde 503. */
   admin?: AdminDeps | null;
+  /** Avisos push (RF-17). Sin ellos, `/v1/push/*` responde 503. */
+  push?: PushDeps | null;
   /** Base de la que se sirve el contenido publicado. Sin ella, `/v1/content/*` responde 404. */
   contentPool?: Pool | null;
   /** Destino de los registros (pruebas). Por defecto, la salida estándar. */
@@ -187,6 +190,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // ---------- Panel de administración y contenido publicado (Fase 7: RF-37) ----------
   registerAdminRoutes(app, deps.admin ?? null, now);
   registerPublicContentRoutes(app, deps.contentPool ?? null);
+
+  // ---------- Avisos push neutros (RF-17, D-08) ----------
+  registerPushRoutes(app, deps.push ?? null, now);
 
   // ---------- /health (RNF-7) ----------
   app.get('/health', async (request, reply) => {

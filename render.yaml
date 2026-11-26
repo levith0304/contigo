@@ -33,6 +33,11 @@ services:
       # Para volver a exigirlo, borrar esta variable o ponerla en "true" (S7-2).
       - key: ADMIN_TOTP_REQUIRED
         value: "false"
+      # Avisos push (RF-17). El sujeto es público; la llave privada es secreta.
+      - key: PUSH_VAPID_SUBJECT
+        value: https://contigo-3up.pages.dev
+      - key: PUSH_VAPID_PRIVATE_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: AUTH_TOKEN_KEY

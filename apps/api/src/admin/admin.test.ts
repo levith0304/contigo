@@ -9,7 +9,7 @@
  */
 import { createHash, createPublicKey, verify, type KeyObject, type webcrypto } from 'node:crypto';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import { readConfig } from '../config.ts';
 import { migrate } from '../db/migrate.ts';
@@ -71,6 +71,8 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
     return `10.30.0.${ip}`;
   };
 
+  const onPublished = vi.fn();
+
   beforeAll(async () => {
     if (keys === null) throw new Error('llaves');
     pool = createPool(url as string);
@@ -80,7 +82,7 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
     app = buildApp({
       config: readConfig({}),
       provider: createSimulatedProvider(),
-      admin: { pool, keys, signingKey: parseSigningKey(pair.privateKeyBase64), origins: [ORIGIN], totpRequired: true },
+      admin: { pool, keys, signingKey: parseSigningKey(pair.privateKeyBase64), origins: [ORIGIN], totpRequired: true, onPublished },
       contentPool: pool,
     });
     owner = await createAdmin(pool, keys, 'Duena@Ejemplo.org', 'owner');
@@ -301,6 +303,8 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
       const published = await app.inject({ method: 'POST', url: '/admin/v1/content/publish', headers, payload: { notes: 'prueba' } });
       expect(published.statusCode).toBe(201);
       expect(published.json().version).toBe(2);
+      // Contenido nuevo → avisos push (RF-17, D-08).
+      expect(onPublished).toHaveBeenCalledTimes(1);
 
       const latest = (await app.inject({ method: 'GET', url: '/v1/content/latest' })).json();
       expect(latest.version).toBe(2);
@@ -351,9 +355,12 @@ describe.skipIf(!enabled)('panel con PostgreSQL real', () => {
     it('no publica si quedaría sin líneas de ayuda', async () => {
       await pool.query("UPDATE content_help_entries SET status = 'archived'");
       const { headers } = await signedIn(owner);
+      const before = onPublished.mock.calls.length;
       const res = await app.inject({ method: 'POST', url: '/admin/v1/content/publish', headers, payload: {} });
       expect(res.statusCode).toBe(422);
       expect(res.json().code).toBe('publish-blocked');
+      // Sin versión nueva no se avisa a nadie.
+      expect(onPublished.mock.calls.length).toBe(before);
       await pool.query("UPDATE content_help_entries SET status = 'published'");
     });
 

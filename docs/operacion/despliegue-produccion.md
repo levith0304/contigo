@@ -58,9 +58,11 @@ Después, **(responsable)** en el editor SQL de Supabase: abre `apps/api/db/role
 ```powershell
 cd apps/api
 corepack pnpm run content:keys
+corepack pnpm run push:keys
 ```
 
 Además se necesitan `AUTH_TOKEN_KEY` y `PROXY_SECRET` (32 caracteres aleatorios o más cada una). Ninguna se escribe en el repositorio.
+`push:keys` da `PUSH_VAPID_PRIVATE_KEY` (secreta); la pública la sirve la API en `GET /v1/push/key`.
 
 ## 4. Host de la API **(responsable crea la cuenta)**
 
@@ -76,6 +78,8 @@ Variables del servicio (todas como secretos del host):
 | `ADMIN_KEY` | Llave del panel |
 | `CONTENT_SIGNING_KEY` | Llave privada de firma |
 | `PROXY_SECRET` | La misma que en Cloudflare |
+| `PUSH_VAPID_PRIVATE_KEY` | Llave privada VAPID de `push:keys` (avisos push, RF-17) |
+| `PUSH_VAPID_SUBJECT` | `https://contigo-3up.pages.dev` (no es secreto) |
 | `CORS_ALLOWED_ORIGINS` | `https://contigo-3up.pages.dev` |
 | `ADMIN_ORIGINS` | `https://contigo-3up.pages.dev` |
 | `HOST` / `PORT` | `0.0.0.0` / el que pida el host |
@@ -136,6 +140,9 @@ Necesita `ADMIN_KEY` en `.env.production`. Muestra una sola vez la contraseña y
 - `https://<host>/health` → 200; `https://<host>/v1/content/latest` sin pasar por Cloudflare → 403.
 - En el sitio: crear cuenta, recargar (sigue la sesión), guardar progreso, restaurar, eliminar cuenta.
 - `https://contigo-3up.pages.dev/admin`: entrar con TOTP, editar una línea, publicar; abrir la app dos veces y ver el cambio.
+- Avisos push (RF-17): migración `0004_avisos_push` aplicada; en un teléfono, Ajustes → Avisos → "Activar avisos";
+  publicar desde el panel → llega "Aviso · Hay una novedad." con el ícono de la calculadora. En iPhone, solo con la
+  app instalada (iOS 16.4+). Sin la llave VAPID la API arranca igual y lo avisa en el registro.
 - Escaneo de llaves antes de cada despliegue: `node scripts/check-secrets.ts`.
 
 ## Riesgos que quedan

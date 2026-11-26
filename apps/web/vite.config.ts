@@ -86,6 +86,15 @@ function previewHeadersPlugin(): Plugin {
  */
 const API_TARGET = process.env.CONTIGO_API_TARGET ?? 'http://127.0.0.1:8787';
 const apiProxy = {
+  // Avisos push (RF-17): públicos y sin cookies, como el verificador.
+  '^/v1/push/': {
+    target: API_TARGET,
+    changeOrigin: false,
+    xfwd: true,
+    configure(proxy: { on(event: 'proxyReq', listener: (request: { removeHeader(name: string): void }) => void): void }) {
+      proxy.on('proxyReq', (request) => request.removeHeader('cookie'));
+    },
+  },
   '^/v1/links/check$': {
     target: API_TARGET,
     changeOrigin: false,
@@ -138,20 +147,16 @@ export default defineConfig({
       // el modo de apariencia (src/appearance). El plugin no genera ni inyecta ninguno.
       manifest: false,
       includeManifestIcons: false,
-      workbox: {
+      // SW propio (src/pwa/sw.ts) para recibir avisos push (RF-17). Precaché, respuesta sin red,
+      // rutas excluidas (`/s/`, `/admin`, `/v1/`) y ciclo de actualización (ADR-003) viven allí.
+      // Workbox se empaqueta dentro de sw.js (sin `importScripts`, que Trusted Types bloquea).
+      strategies: 'injectManifest',
+      srcDir: 'src/pwa',
+      filename: 'sw.ts',
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
-        navigateFallback: '/index.html',
-        // Sin la app de respaldo: la pantalla de salida (`/s/`), el panel (`/admin`, lo sirve la API por
-        // el reenvío de Cloudflare) y la API (`/v1/`). Si no, el SW contesta esas direcciones con la app.
-        navigateFallbackDenylist: [/^\/s(\/|$)/, /^\/admin(\/|$)/, /^\/v1\//],
-        cleanupOutdatedCaches: true,
-        // Workbox dentro de sw.js: sin `importScripts(texto)`, que Trusted Types bloquea en el
-        // worker. Sin esto el SW queda "activo" pero sin precaché ni rutas (verificado en Edge).
-        inlineWorkboxRuntime: true,
-        // ADR-003: la versión nueva se activa en el siguiente arranque, nunca a mitad de un flujo.
-        skipWaiting: false,
-        clientsClaim: false,
-        runtimeCaching: [],
+        // Registro clásico (`register('/sw.js')`, sin `type: 'module'`).
+        rollupFormat: 'iife',
       },
     }),
     neutralExitPlugin(),

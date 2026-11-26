@@ -6,6 +6,7 @@ import { applyAppearance, currentAppearance } from '../appearance/apply';
 import { wipeLocalData, type WipeResult } from '../core/storage';
 import { resetIncidentTime } from '../features/help/incident-time';
 import { rememberTarget } from '../features/privacy/access-target';
+import { disablePush } from '../pwa/push';
 import { notifyOtherTabs } from '../shell/other-tabs';
 import { accessActions, sessionInternals } from './access';
 
@@ -28,6 +29,9 @@ export async function wipeEverything(): Promise<WipeResult> {
     caches: typeof caches === 'undefined' ? null : caches,
     listDatabases: typeof indexedDB.databases === 'function' ? () => indexedDB.databases() : null,
   });
+
+  // Los avisos push también se quitan (RF-17): del navegador ya; del servidor si hay red.
+  void disablePush().catch(() => undefined);
 
   // Estado en memoria que dependía de los datos borrados.
   resetIncidentTime();

@@ -42,6 +42,10 @@ export interface ApiConfig {
   readonly adminOrigins: readonly string[];
   /** TOTP del panel (D-15). Solo `ADMIN_TOTP_REQUIRED=false` lo apaga; cualquier otro valor lo exige. */
   readonly adminTotpRequired: boolean;
+  /** Avisos push (RF-17): llave privada VAPID (PKCS#8 DER, Base64url). `null`: avisos apagados (503). */
+  readonly pushVapidPrivateKey: string | null;
+  /** Sujeto VAPID (`mailto:` o `https://`). Obligatorio junto con la llave. */
+  readonly pushVapidSubject: string | null;
 }
 
 const GOOGLE_V4_ENDPOINT = 'https://safebrowsing.googleapis.com/v4/threatMatches:find';
@@ -96,6 +100,10 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>, ar
     contentSigningKey:
       env.CONTENT_SIGNING_KEY === undefined || env.CONTENT_SIGNING_KEY.trim() === '' ? null : env.CONTENT_SIGNING_KEY.trim(),
     adminTotpRequired: env.ADMIN_TOTP_REQUIRED?.trim() !== 'false',
+    pushVapidPrivateKey:
+      env.PUSH_VAPID_PRIVATE_KEY === undefined || env.PUSH_VAPID_PRIVATE_KEY.trim() === '' ? null : env.PUSH_VAPID_PRIVATE_KEY.trim(),
+    pushVapidSubject:
+      env.PUSH_VAPID_SUBJECT === undefined || env.PUSH_VAPID_SUBJECT.trim() === '' ? null : env.PUSH_VAPID_SUBJECT.trim(),
     adminOrigins: (env.ADMIN_ORIGINS ?? 'http://127.0.0.1:8787,http://localhost:8787')
       .split(',')
       .map((origin) => origin.trim())
