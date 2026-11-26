@@ -16,7 +16,7 @@ GRANT USAGE ON SCHEMA public TO contigo_api;
 -- Cuentas, respaldo y panel: filas completas.
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   users, sessions, login_throttle, lesson_progress, quiz_results, unlocked_formats,
-  backup_revisions, deletion_challenges,
+  backup_revisions, deletion_challenges, push_subscriptions,
   admin_users, admin_sessions,
   content_modules, content_lessons, content_sections, content_questions, content_question_options,
   content_help_entries, content_report_formats, content_static

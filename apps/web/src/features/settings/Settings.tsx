@@ -22,6 +22,7 @@ import {
 import { currentAppearance, setAppearance } from '../../appearance/apply';
 import { promptInstall, useInstallState } from '../../services/install';
 import { Screen } from '../../ui/Screen';
+import { PushNotices } from './PushNotices';
 
 const OPTIONS: ReadonlyArray<{ mode: Appearance; label: string; detail: string; icon: string }> = [
   {
@@ -142,6 +143,8 @@ export function Settings() {
         ))}
       </fieldset>
       <p className="field__hint">Se guardan en este dispositivo.</p>
+
+      <PushNotices />
 
       <h2 className="section-title">Ayuda</h2>
       <p>

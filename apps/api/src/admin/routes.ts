@@ -65,6 +65,8 @@ export interface AdminDeps {
    * panel queda con contraseña y límite de intentos. Ver `fase-7-decisiones.md` y S7-2.
    */
   readonly totpRequired: boolean;
+  /** Se llama tras publicar una versión (avisos push, RF-17). No retrasa la respuesta del panel. */
+  readonly onPublished?: () => void;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -473,6 +475,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps | null
       const notes = (request.body as { notes?: string | null } | undefined)?.notes ?? null;
       try {
         const result = await publish(auth.d.pool, auth.admin, auth.d.signingKey, notes);
+        auth.d.onPublished?.();
         return reply.code(201).send(result);
       } catch (error) {
         if (error instanceof PublishBlocked) {
